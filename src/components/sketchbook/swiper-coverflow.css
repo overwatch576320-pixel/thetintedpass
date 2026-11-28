@@ -26,11 +26,13 @@
   padding-top: 20px;
   padding-bottom: 20px;
   overflow: visible !important;
+  transform-style: preserve-3d;
 }
 
 .swiper-wrapper {
   align-items: center;
   height: 100%;
+  transform-style: preserve-3d;
 }
 
 .swiper-slide {
@@ -39,26 +41,17 @@
   height: 396px !important;
   max-height: 396px !important;
   flex-shrink: 0 !important;
-  border-radius: 10px;
-  overflow: hidden;
-  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.45);
+  border-radius: 8px;
+  overflow: visible !important;
+  transform-style: preserve-3d !important;
   cursor: grab;
   position: relative;
-  background-color: #12181b;
+  background-color: transparent;
+  box-shadow: none;
 }
 
 .swiper-slide:active {
   cursor: grabbing;
-}
-
-.slide-card-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  display: block;
-  pointer-events: none;
-  user-select: none;
 }
 
 /* Reading Mode: continuous depth-of-field blur on flanking slides */
@@ -73,17 +66,12 @@
   overflow: visible !important;
   z-index: 100 !important;
   box-shadow: none !important;
-  opacity: 0 !important;
-  visibility: hidden !important;
+  opacity: 1 !important;
+  visibility: visible !important;
 }
 
 .coverflow-carousel-container.is-reading .swiper {
   overflow: visible !important;
-}
-
-.swiper-slide.is-reading-active .slide-card-image {
-  opacity: 0;
-  pointer-events: none;
 }
 
 /* 3D Slide Shadows from Reference */

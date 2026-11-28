@@ -1,0 +1,523 @@
+/**
+ * THE TINTED PASS — Physical 3D Hardcover Book Engine
+ *
+ * Implements actual 3D closed hardcover book geometry for every carousel item:
+ * 1. Front Cover (hardcover board, cover art, debossed spine groove, board bevels)
+ * 2. Back Cover (hardcover board, bookcloth texture, cover overhang squares)
+ * 3. 3D Spine (curved cylindrical lighting, vertical title, woven headbands)
+ * 4. 3D Page Block (fore-edge, top edge, bottom edge with micro-ruled stacked paper striations)
+ * 5. One Continuous Object Identity: carousel browsing -> tap selection -> spine hinge opening -> reading -> closing
+ */
+
+:root {
+  --book-depth-desktop: 18px;
+  --book-depth-mobile: 14px;
+}
+
+.physical-book-3d-root {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  perspective: 1400px;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+/* Main 3D assembly holding front cover, spine, back cover, and page block */
+.physical-book-3d-assembly {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+/* ============================================================
+   1. FRONT HARDCOVER BOARD
+   ============================================================ */
+.book-cover-front-board {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  border-radius: 8px;
+  will-change: transform;
+  cursor: pointer;
+}
+
+.cover-face-exterior {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  background-color: var(--book-cover-color, #1b3358);
+}
+
+.cover-stock-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+  pointer-events: none;
+}
+
+/* Debossed spine hinge groove where the board hinges from the spine */
+.cover-spine-groove {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 100%;
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.45) 0px,
+    rgba(0, 0, 0, 0.15) 6px,
+    rgba(255, 255, 255, 0.08) 10px,
+    rgba(0, 0, 0, 0.05) 16px,
+    transparent 22px
+  );
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Board edge bevel highlight */
+.cover-board-highlight {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.18), inset -1px -1px 2px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Inside Front Cover (Paste-Down Endpaper) */
+.cover-face-interior {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: var(--book-cover-color, #1b3358);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px 20px;
+  color: #e5ded0;
+  box-sizing: border-box;
+}
+
+.endpaper-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  padding-bottom: 12px;
+}
+
+.endpaper-tag {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: #a89f91;
+  margin-bottom: 4px;
+}
+
+.endpaper-title {
+  font-family: Georgia, serif;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  line-height: 1.25;
+  color: #f7f3ea;
+}
+
+.endpaper-body {
+  font-family: Georgia, serif;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #c9c1b3;
+  margin-top: auto;
+  margin-bottom: auto;
+  font-style: italic;
+}
+
+.endpaper-footer {
+  font-family: monospace;
+  font-size: 8px;
+  letter-spacing: 1px;
+  color: #8c8375;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding-top: 8px;
+  display: flex;
+  justify-content: space-between;
+}
+
+/* ============================================================
+   2. BACK HARDCOVER BOARD
+   ============================================================ */
+.book-cover-back-board {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  border-radius: 8px;
+  will-change: transform;
+}
+
+.back-cover-exterior {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: var(--book-cover-color, #1b3358);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  box-sizing: border-box;
+}
+
+.back-cover-imprint {
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, 0.35);
+  font-family: Georgia, serif;
+  font-size: 18px;
+  margin-bottom: 16px;
+}
+
+.back-cover-text {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: rgba(255, 255, 255, 0.3);
+  text-align: center;
+}
+
+.back-cover-interior {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 8px;
+  background-color: var(--book-cover-color, #1b3358);
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: #c9c1b3;
+  box-sizing: border-box;
+}
+
+/* ============================================================
+   3. 3D PHYSICAL SPINE
+   ============================================================ */
+.book-spine-3d {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  transform-origin: center center;
+  transform-style: preserve-3d;
+  background-color: var(--book-cover-color, #1b3358);
+  overflow: hidden;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 0;
+}
+
+/* Realistic cylindrical spine lighting */
+.spine-lighting-gradient {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.65) 0%,
+    rgba(0, 0, 0, 0.2) 20%,
+    rgba(255, 255, 255, 0.25) 50%,
+    rgba(0, 0, 0, 0.2) 80%,
+    rgba(0, 0, 0, 0.65) 100%
+  );
+  pointer-events: none;
+}
+
+/* Woven cloth headbands at top and bottom of spine */
+.spine-headband {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: repeating-linear-gradient(
+    45deg,
+    #d4af37 0px,
+    #d4af37 2px,
+    #8b0000 2px,
+    #8b0000 4px
+  );
+  z-index: 2;
+}
+
+.spine-headband-top {
+  top: 0;
+}
+
+.spine-headband-bottom {
+  bottom: 0;
+}
+
+/* Vertical title text along the spine */
+.spine-title-text {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: Georgia, serif;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-height: 70%;
+  z-index: 2;
+}
+
+/* ============================================================
+   4. 3D VISIBLE PAGE BLOCK (Fore-edge, Head, Tail)
+   ============================================================ */
+.book-page-block-3d {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+/* Right Fore-Edge Paper Stack */
+.page-block-fore {
+  position: absolute;
+  top: 3px;
+  height: calc(100% - 6px);
+  transform-origin: center center;
+  background-color: #faf6ee;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    #faf6ee 0px,
+    #faf6ee 1.5px,
+    #dfd7c4 2px
+  );
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.22);
+}
+
+/* Top Edge Paper Stack (Head) */
+.page-block-head {
+  position: absolute;
+  left: 3px;
+  width: calc(100% - 6px);
+  transform-origin: center center;
+  background-color: #faf6ee;
+  background-image: repeating-linear-gradient(
+    to right,
+    #faf6ee 0px,
+    #faf6ee 1.5px,
+    #dfd7c4 2px
+  );
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.2);
+}
+
+/* Bottom Edge Paper Stack (Tail) */
+.page-block-tail {
+  position: absolute;
+  left: 3px;
+  width: calc(100% - 6px);
+  transform-origin: center center;
+  background-color: #faf6ee;
+  background-image: repeating-linear-gradient(
+    to right,
+    #faf6ee 0px,
+    #faf6ee 1.5px,
+    #dfd7c4 2px
+  );
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.2);
+}
+
+/* ============================================================
+   5. OPEN SPREAD PAGES & TURNING SHEETS
+   ============================================================ */
+.open-spread-leaf {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  border-radius: 6px;
+  background-color: #fbf8f0;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  will-change: transform;
+}
+
+/* Base Left Page (resting on open left board) */
+.spread-base-left {
+  left: -100%;
+  border-top-left-radius: 6px;
+  border-bottom-left-radius: 6px;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* Base Right Page (resting on open right board) */
+.spread-base-right {
+  left: 0;
+  border-top-right-radius: 6px;
+  border-bottom-right-radius: 6px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* Active Turning Sheet */
+.spread-turning-sheet {
+  left: 0;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  will-change: transform;
+  z-index: 40;
+}
+
+.sheet-face-front {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 6px;
+  overflow: hidden;
+  background-color: #fbf8f0;
+}
+
+.sheet-face-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 6px;
+  overflow: hidden;
+  background-color: #fbf8f0;
+}
+
+/* Dynamic moving shadow on page turn */
+.sheet-turn-shadow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.35) 0%,
+    rgba(0, 0, 0, 0.08) 30%,
+    transparent 100%
+  );
+  opacity: 0;
+  transition: opacity 0.1s linear;
+}
+
+/* Central spine hinge shadow gutter */
+.spread-center-gutter {
+  position: absolute;
+  top: 0;
+  left: -14px;
+  width: 28px;
+  height: 100%;
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.28) 0%,
+    rgba(0, 0, 0, 0.45) 50%,
+    rgba(0, 0, 0, 0.28) 100%
+  );
+  pointer-events: none;
+  z-index: 50;
+}
+
+/* Page content layout inside 3D leaf */
+.page-sheet-content {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-sheet-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.page-sheet-caption {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 12px 14px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.75) 0%, transparent 100%);
+  color: #fff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 11px;
+}
+
+.page-blank-cotton {
+  width: 100%;
+  height: 100%;
+  background-color: #fcf9f2;
+  background-image: radial-gradient(rgba(0, 0, 0, 0.03) 1px, transparent 1px);
+  background-size: 16px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.blank-watermark {
+  font-family: Georgia, serif;
+  font-style: italic;
+  font-size: 11px;
+  color: #a09787;
+  letter-spacing: 0.5px;
+}
+
+.blank-folio-num {
+  font-family: monospace;
+  font-size: 9px;
+  color: #b0a797;
+  align-self: flex-end;
+}

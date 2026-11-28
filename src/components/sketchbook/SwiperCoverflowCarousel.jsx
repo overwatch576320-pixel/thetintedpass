@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useCallback } from "react";
 import Swiper from "swiper/bundle";
 import "swiper/css/bundle";
 import { getResponsiveBookDimensions, calculateBookDimensions } from "./responsive-dimensions";
-import PhysicalBookSpread from "./PhysicalBookSpread";
+import PhysicalBook3D from "./PhysicalBook3D";
 import "./swiper-coverflow.css";
 
 const DEFAULT_BOOKS = [
@@ -330,27 +330,19 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
               aria-label={slide.title}
               onClick={(e) => handleSlideClick(e, index)}
             >
-              <img
-                src={slide.image}
-                alt={slide.title}
-                className="slide-card-image"
-                draggable={false}
+              <PhysicalBook3D
+                book={slide}
+                dimensions={dimensions}
+                isActive={index === activeRealIndex}
+                isReading={isReading && readingBook?.id === slide.id}
+                onOpen={() => {}}
+                onClose={handleClose}
+                onProgressChange={handleProgressChange}
               />
             </div>
           ))}
         </div>
       </div>
-
-      {/* Mount single 3D WebGL Physical Book Spread centered over active book */}
-      {isReading && readingBook && (
-        <PhysicalBookSpread
-          book={readingBook}
-          dimensions={dimensions}
-          initialProgress={0}
-          onProgressChange={handleProgressChange}
-          onClose={handleClose}
-        />
-      )}
     </div>
   );
 }
