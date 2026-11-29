@@ -293,8 +293,9 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
     const container = containerRef.current;
     if (!container) return;
 
-    const blurPx = prog * 14;
-    const opacity = 1.0 - prog * 0.65;
+    const clamped = Math.max(0, Math.min(1, prog));
+    const blurPx = clamped * 14;
+    const opacity = 1.0 - clamped * 0.65;
     container.style.setProperty("--reading-blur", `${blurPx.toFixed(1)}px`);
     container.style.setProperty("--reading-opacity", opacity.toFixed(2));
   }, []);

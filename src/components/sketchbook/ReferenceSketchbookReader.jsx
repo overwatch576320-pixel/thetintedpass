@@ -102,17 +102,63 @@ export function ReferenceSketchbookReader({
 
   const totalSpreads = Math.floor(textures.length / 2);
 
+  // Sizing scale ratio between resting carousel closed book and open spread single page
+  // On mobile: e.g. 176px / 185px ~ 0.95135 (matches resting card width to the exact pixel)
+  // On desktop: 280px / 280px = 1.0
+  const scaleClosed = useMemo(() => {
+    const targetW = dimensions.closedWidth || singlePageWidth;
+    return targetW / singlePageWidth;
+  }, [dimensions.closedWidth, singlePageWidth]);
+
+  const currentScaleRef = useRef(1.0);
+
+  // Calculates continuous physical scale across resting spreads and active turns
+  const getScaleForState = useCallback(
+    (spread, turn) => {
+      if (Math.abs(scaleClosed - 1.0) < 0.001) return 1.0;
+
+      if (!turn) {
+        if (spread === 0 || spread === totalSpreads) {
+          return scaleClosed;
+        }
+        return 1.0;
+      }
+
+      const t = Math.max(0, Math.min(1, turn.progress));
+      const ease = (n) => n * n * (3 - 2 * n);
+      const easedT = ease(t);
+
+      if (turn.lower === 0) {
+        // Turning front cover: 0 (closed) -> 1 (open)
+        return scaleClosed + (1.0 - scaleClosed) * easedT;
+      }
+
+      if (turn.lower === totalSpreads - 1) {
+        // Turning back cover: 0 (open) -> 1 (closed)
+        return 1.0 + (scaleClosed - 1.0) * easedT;
+      }
+
+      return 1.0;
+    },
+    [scaleClosed, totalSpreads]
+  );
+
   const currentSpreadRef = useRef(0);
   const turnRef = useRef(null);
   const dragRef = useRef(null);
   const animFrameRef = useRef(null);
   const isReadyRef = useRef(false);
 
-  // Apply horizontal centering shift to ambient ground shadow
+  // Apply continuous scaling, positioning, and ambient ground shadow opacity
   const applyLayoutTransform = useCallback(
-    (spreadState) => {
+    (spreadState, scale = 1.0, openProgress = 1.0) => {
+      currentScaleRef.current = scale;
+      if (frameRef.current) {
+        frameRef.current.style.transform = `scale(${scale})`;
+      }
       if (shadowRef.current) {
-        shadowRef.current.style.transform = `translateX(${spreadState.center * singlePageWidth}px)`;
+        shadowRef.current.style.transform = `translateX(${spreadState.center * singlePageWidth * scale}px) scale(${scale})`;
+        shadowRef.current.style.opacity = `${Math.max(0, Math.min(1, openProgress))}`;
       }
     },
     [singlePageWidth]
@@ -123,10 +169,12 @@ export function ReferenceSketchbookReader({
     (spread) => {
       if (!rendererRef.current) return;
       const state = getSpreadState(spread, totalSpreads);
-      applyLayoutTransform(state);
+      const scale = getScaleForState(spread, null);
+      const openProgress = spread === 0 || spread === totalSpreads ? 0 : 1;
+      applyLayoutTransform(state, scale, openProgress);
       rendererRef.current.showRest(spread, state);
     },
-    [applyLayoutTransform, totalSpreads]
+    [applyLayoutTransform, totalSpreads, getScaleForState]
   );
 
   // Render active turn
@@ -135,14 +183,24 @@ export function ReferenceSketchbookReader({
       if (!rendererRef.current) return;
       const targetSpread = turn.lower + 1;
       const state = interpolateState(turn.lower, targetSpread, turn.progress, totalSpreads);
-      applyLayoutTransform(state);
+      const scale = getScaleForState(null, turn);
+      const openProgress =
+        turn.lower === 0
+          ? turn.progress
+          : turn.lower === totalSpreads - 1
+          ? 1 - turn.progress
+          : 1;
+
+      applyLayoutTransform(state, scale, openProgress);
       rendererRef.current.showTurn(turn.lower, turn.progress, turn.grab, state);
 
       if (turn.lower === 0) {
         onProgressChange(turn.progress);
+      } else if (turn.lower === totalSpreads - 1) {
+        onProgressChange(1 - turn.progress);
       }
     },
-    [applyLayoutTransform, totalSpreads, onProgressChange]
+    [applyLayoutTransform, totalSpreads, getScaleForState, onProgressChange]
   );
 
   // Reference settling loop (function G)
@@ -261,7 +319,8 @@ export function ReferenceSketchbookReader({
     if (!e.isPrimary || (e.button !== undefined && e.button !== 0) || !isReadyRef.current || turnRef.current) return;
 
     const rect = e.currentTarget.getBoundingClientRect();
-    const s = e.clientX - rect.left;
+    const currentScale = currentScaleRef.current || 1.0;
+    const s = (e.clientX - rect.left) / currentScale;
     const center = singlePageWidth; // spine position
     const current = currentSpreadRef.current;
     const spreadState = getSpreadState(current, totalSpreads);
@@ -302,13 +361,15 @@ export function ReferenceSketchbookReader({
     const turn = turnRef.current ?? startTurn(drag.direction);
     if (!turn) return;
 
-    // Direct finger-to-paper tracking across the spread
-    const h = Math.max(0, Math.min(1, (-dx * drag.direction) / (singlePageWidth * 1.8)));
+    // Direct finger-to-paper tracking across the spread in screen pixels
+    const currentScale = currentScaleRef.current || 1.0;
+    const effectivePageWidth = singlePageWidth * currentScale;
+    const h = Math.max(0, Math.min(1, (-dx * drag.direction) / (effectivePageWidth * 1.8)));
     turn.progress = drag.direction === 1 ? h : 1 - h;
 
     // Corner-based grabbing tilt based on initial touch Y
     const rect = e.currentTarget.getBoundingClientRect();
-    turn.grab = 1 - 2 * ((drag.y - rect.top) / singlePageHeight);
+    turn.grab = 1 - 2 * ((drag.y - rect.top) / rect.height);
 
     renderTurn(turn);
   };
