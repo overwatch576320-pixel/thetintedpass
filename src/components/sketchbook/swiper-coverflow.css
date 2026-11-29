@@ -63,11 +63,9 @@
 }
 
 .coverflow-carousel-container.is-reading .swiper-slide.swiper-slide-active {
-  overflow: visible !important;
-  z-index: 100 !important;
-  box-shadow: none !important;
-  opacity: 1 !important;
-  visibility: visible !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 
 .coverflow-carousel-container.is-reading .swiper {
@@ -77,18 +75,16 @@
 /* 3D Slide Shadows from Reference */
 .swiper-3d .swiper-slide-shadow-left,
 .swiper-container-3d .swiper-slide-shadow-left {
-  background-image: linear-gradient(to left, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0));
-  border-right: 1px solid rgba(0, 0, 0, 0.5);
-  border-radius: 10px;
-  z-index: 2;
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
 }
 
 .swiper-3d .swiper-slide-shadow-right,
 .swiper-container-3d .swiper-slide-shadow-right {
-  background-image: linear-gradient(to right, rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0));
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
-  border-radius: 10px;
-  z-index: 2;
+  display: none !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
 }
 
 /* Responsive card dimensions matching actual closed sketchbooks (ISO A4 1:1.414) */

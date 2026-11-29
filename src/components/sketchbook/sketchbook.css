@@ -69,8 +69,8 @@
   object-fit: cover;
   user-select: none;
   pointer-events: none;
-  opacity: 0.88;
-  mix-blend-mode: multiply;
+  opacity: 1;
+  mix-blend-mode: normal;
 }
 
 .sketchbook-cover-foil-content {

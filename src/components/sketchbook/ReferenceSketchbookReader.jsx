@@ -1,0 +1,398 @@
+import React, { useRef, useEffect, useCallback, useMemo } from "react";
+import { createReferenceBookRenderer } from "./reference-book-engine";
+import { generateReferenceTextures } from "./reference-textures";
+import "./reference-sketchbook-reader.css";
+
+/**
+ * Geometry state calculator ported directly from NiyamaX reference:
+ * Function I(spread, totalSpreads)
+ */
+function getSpreadState(n, totalSpreads) {
+  if (n === 0) {
+    return { center: -0.5, left: 1, width: 1, leftRadius: 0, rightRadius: 16, leftContact: 0, rightContact: 1 };
+  }
+  if (n === totalSpreads) {
+    return { center: 0.5, left: 0, width: 1, leftRadius: 16, rightRadius: 0, leftContact: 1, rightContact: 0 };
+  }
+  return { center: 0, left: 0, width: 2, leftRadius: 14, rightRadius: 14, leftContact: 1, rightContact: 1 };
+}
+
+/**
+ * State interpolator during page turns:
+ * Function he(spread, totalSpreads, progress)
+ */
+function interpolateState(fromSpread, toSpread, progress, totalSpreads) {
+  const w = getSpreadState(fromSpread, totalSpreads);
+  const m = getSpreadState(toSpread, totalSpreads);
+  const P = Math.max(0, Math.min(1, progress));
+  const lerp = (g, f) => g + (f - g) * P;
+  const ease = (g) => {
+    const f = Math.max(0, Math.min(1, g));
+    return f * f * (3 - 2 * f);
+  };
+  const contactLerp = (g, f) => (g === f ? g : g < f ? ease((P - 0.82) / 0.18) : 1 - ease(P / 0.18));
+
+  return {
+    center: lerp(w.center, m.center),
+    left: lerp(w.left, m.left),
+    width: lerp(w.width, m.width),
+    leftRadius: lerp(w.leftRadius, m.leftRadius),
+    rightRadius: lerp(w.rightRadius, m.rightRadius),
+    leftContact: contactLerp(w.leftContact, m.leftContact),
+    rightContact: contactLerp(w.rightContact, m.rightContact),
+  };
+}
+
+/**
+ * ReferenceSketchbookReader
+ * Directly ported from https://github.com/niyamax/sketchbook
+ *
+ * Implements:
+ * 1. Reference's exact touch/pointer drag tracking and gesture recognition
+ * 2. 64x40 Three.js mesh paper deformation with travelling fold and lift in Z
+ * 3. Corner-based grabbing tilt
+ * 4. Two-sided physical paper material
+ * 5. Dynamic moving drop shadow
+ * 6. Hardcover opening around spine hinge
+ * 7. Two-page desktop layout on mobile (scaled to 95% width, preserving ISO A4 ratio)
+ * 8. Zero added buttons or navigation overlays
+ */
+export function ReferenceSketchbookReader({
+  book = {},
+  dimensions = {
+    closedWidth: 280,
+    closedHeight: 396,
+    isMobile: false,
+  },
+  onClose = () => {},
+  onProgressChange = () => {},
+}) {
+  const frameRef = useRef(null);
+  const shadowRef = useRef(null);
+  const canvasContainerRef = useRef(null);
+  const rendererRef = useRef(null);
+
+  const isMobile = dimensions.isMobile || (typeof window !== "undefined" && window.innerWidth <= 768);
+  const winWidth = typeof window !== "undefined" ? window.innerWidth : 1280;
+
+  // Responsive page sizing:
+  // On desktop: closedWidth (280) x closedHeight (396)
+  // On mobile: 370px spread width (185px single page) x 262px height (ISO A4 1:1.414)
+  const { singlePageWidth, singlePageHeight } = useMemo(() => {
+    if (isMobile) {
+      const maxSpreadW = Math.min(370, winWidth - 20);
+      const pW = Math.round(maxSpreadW / 2);
+      const pH = Math.round(pW * 1.414);
+      return { singlePageWidth: pW, singlePageHeight: pH };
+    }
+    return {
+      singlePageWidth: dimensions.closedWidth || 280,
+      singlePageHeight: dimensions.closedHeight || 396,
+    };
+  }, [isMobile, winWidth, dimensions.closedWidth, dimensions.closedHeight]);
+
+  const spreadWidth = singlePageWidth * 2;
+  const spreadHeight = singlePageHeight;
+
+  // Generate crisp textures for all pages (front cover, inside cover, content pages, inside back cover, back cover)
+  const textures = useMemo(
+    () => generateReferenceTextures(book, singlePageWidth, singlePageHeight),
+    [book, singlePageWidth, singlePageHeight]
+  );
+
+  const totalSpreads = Math.floor(textures.length / 2);
+
+  const currentSpreadRef = useRef(0);
+  const turnRef = useRef(null);
+  const dragRef = useRef(null);
+  const animFrameRef = useRef(null);
+  const isReadyRef = useRef(false);
+
+  // Apply horizontal centering shift to ambient ground shadow
+  const applyLayoutTransform = useCallback(
+    (spreadState) => {
+      if (shadowRef.current) {
+        shadowRef.current.style.transform = `translateX(${spreadState.center * singlePageWidth}px)`;
+      }
+    },
+    [singlePageWidth]
+  );
+
+  // Render resting spread
+  const renderRest = useCallback(
+    (spread) => {
+      if (!rendererRef.current) return;
+      const state = getSpreadState(spread, totalSpreads);
+      applyLayoutTransform(state);
+      rendererRef.current.showRest(spread, state);
+    },
+    [applyLayoutTransform, totalSpreads]
+  );
+
+  // Render active turn
+  const renderTurn = useCallback(
+    (turn) => {
+      if (!rendererRef.current) return;
+      const targetSpread = turn.lower + 1;
+      const state = interpolateState(turn.lower, targetSpread, turn.progress, totalSpreads);
+      applyLayoutTransform(state);
+      rendererRef.current.showTurn(turn.lower, turn.progress, turn.grab, state);
+
+      if (turn.lower === 0) {
+        onProgressChange(turn.progress);
+      }
+    },
+    [applyLayoutTransform, totalSpreads, onProgressChange]
+  );
+
+  // Reference settling loop (function G)
+  const settleTurn = useCallback(
+    (turn, targetProgress, velocity = 0.8) => {
+      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      turnRef.current = turn;
+
+      const start = performance.now();
+      const startProgress = turn.progress;
+      const duration = Math.max(140, Math.min(420, 1000 * Math.abs(targetProgress - startProgress)));
+      const ease = (n) => n * n * (3 - 2 * n); // reference smooth cubic ease
+
+      function step(now) {
+        const t = Math.min(1, (now - start) / duration);
+        turn.progress = startProgress + (targetProgress - startProgress) * ease(t);
+        renderTurn(turn);
+
+        if (t < 1) {
+          animFrameRef.current = requestAnimationFrame(step);
+          return;
+        }
+
+        animFrameRef.current = null;
+        const finalSpread = targetProgress === 1 ? turn.lower + 1 : turn.lower;
+        currentSpreadRef.current = finalSpread;
+        turnRef.current = null;
+        renderRest(finalSpread);
+
+        if (finalSpread === 0) {
+          onProgressChange(0);
+          onClose("front");
+        } else if (finalSpread === totalSpreads) {
+          onProgressChange(0);
+          onClose("back");
+        } else {
+          onProgressChange(1);
+        }
+      }
+
+      animFrameRef.current = requestAnimationFrame(step);
+    },
+    [renderTurn, renderRest, totalSpreads, onProgressChange, onClose]
+  );
+
+  // Reference start turn (function V)
+  const startTurn = useCallback(
+    (direction) => {
+      const from = currentSpreadRef.current;
+      const to = from + direction;
+      if (to < 0 || to > totalSpreads) return null;
+
+      const turn = {
+        from,
+        to,
+        lower: Math.min(from, to),
+        progress: direction === 1 ? 0 : 1,
+        grab: 0,
+      };
+      turnRef.current = turn;
+      renderTurn(turn);
+      return turn;
+    },
+    [totalSpreads, renderTurn]
+  );
+
+  // Turn in direction (tap or keyboard)
+  const turnToDirection = useCallback(
+    (direction) => {
+      if (!isReadyRef.current || turnRef.current) return;
+      const turn = startTurn(direction);
+      if (!turn) return;
+      settleTurn(turn, direction === 1 ? 1 : 0);
+    },
+    [startTurn, settleTurn]
+  );
+
+  // Mount and initialize Three.js book renderer
+  useEffect(() => {
+    if (!canvasContainerRef.current) return;
+
+    const renderer = createReferenceBookRenderer(
+      canvasContainerRef.current,
+      singlePageWidth,
+      singlePageHeight,
+      textures,
+      book.edgeColor || "#080808"
+    );
+    rendererRef.current = renderer;
+
+    // Start with book closed at front cover (Spread 0)
+    currentSpreadRef.current = 0;
+    renderRest(0);
+    isReadyRef.current = true;
+
+    // Initial smooth opening around spine hinge from Spread 0 to Spread 1
+    const openTurn = {
+      from: 0,
+      to: 1,
+      lower: 0,
+      progress: 0,
+      grab: 0,
+    };
+    settleTurn(openTurn, 1, 0.8);
+
+    return () => {
+      if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      renderer.dispose();
+      rendererRef.current = null;
+      textures.forEach((t) => t.dispose());
+    };
+  }, [book, singlePageWidth, singlePageHeight, textures, renderRest, settleTurn]);
+
+  // Reference pointer event handling
+  const handlePointerDown = (e) => {
+    if (!e.isPrimary || (e.button !== undefined && e.button !== 0) || !isReadyRef.current || turnRef.current) return;
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const s = e.clientX - rect.left;
+    const center = singlePageWidth; // spine position
+    const current = currentSpreadRef.current;
+    const spreadState = getSpreadState(current, totalSpreads);
+
+    // Check if pointer is within the active book's width
+    if (Math.abs(s - center) > (spreadState.width * singlePageWidth) / 2) return;
+
+    const direction = current === 0 ? 1 : current === totalSpreads ? -1 : s > center ? 1 : -1;
+
+    dragRef.current = {
+      id: e.pointerId,
+      startX: e.clientX,
+      y: e.clientY,
+      direction,
+      moved: false,
+      lastX: e.clientX,
+      lastTime: performance.now(),
+      velocity: 0,
+    };
+
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const handlePointerMove = (e) => {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== e.pointerId || !rendererRef.current) return;
+
+    const dx = e.clientX - drag.startX;
+    const now = performance.now();
+    const dt = now - drag.lastTime;
+    if (dt > 0) drag.velocity = (e.clientX - drag.lastX) / dt;
+    drag.lastX = e.clientX;
+    drag.lastTime = now;
+
+    if (!drag.moved && Math.abs(dx) < 6) return;
+    drag.moved = true;
+
+    const turn = turnRef.current ?? startTurn(drag.direction);
+    if (!turn) return;
+
+    // Direct finger-to-paper tracking across the spread
+    const h = Math.max(0, Math.min(1, (-dx * drag.direction) / (singlePageWidth * 1.8)));
+    turn.progress = drag.direction === 1 ? h : 1 - h;
+
+    // Corner-based grabbing tilt based on initial touch Y
+    const rect = e.currentTarget.getBoundingClientRect();
+    turn.grab = 1 - 2 * ((drag.y - rect.top) / singlePageHeight);
+
+    renderTurn(turn);
+  };
+
+  const handlePointerUp = (e) => {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== e.pointerId) return;
+    dragRef.current = null;
+
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    const turn = turnRef.current;
+    if (!drag.moved) {
+      // Tap on page edge turns in tapped direction
+      turnToDirection(drag.direction);
+      return;
+    }
+
+    if (!turn) return;
+
+    // Reference release evaluation: 15% threshold or velocity flick
+    const progress = drag.direction === 1 ? turn.progress : 1 - turn.progress;
+    const willAdvance = progress > 0.15 || -drag.velocity * drag.direction > 0.35;
+    const target = willAdvance ? (drag.direction === 1 ? 1 : 0) : drag.direction === 1 ? 0 : 1;
+
+    settleTurn(turn, target, drag.velocity);
+  };
+
+  const handlePointerCancel = (e) => {
+    if (dragRef.current) handlePointerUp(e);
+  };
+
+  // Keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.target.closest("input, textarea")) return;
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        turnToDirection(1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        turnToDirection(-1);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        onClose("front");
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [turnToDirection, onClose]);
+
+  return (
+    <div
+      className={`reference-sketchbook-root ${isMobile ? "is-mobile" : "is-desktop"}`}
+      style={{
+        width: `${spreadWidth}px`,
+        height: `${spreadHeight}px`,
+      }}
+      role="region"
+      aria-label={`${book.title || "Sketchbook"}. Two-page 3D physical reading book.`}
+    >
+      {/* Centering and Gesture Frame */}
+      <div
+        ref={frameRef}
+        className="reference-sketchbook-frame"
+        style={{
+          width: `${spreadWidth}px`,
+          height: `${spreadHeight}px`,
+        }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+      >
+        {/* Canvas Container positioned at top -30%, left -17.5%, width 135%, height 160% */}
+        <div ref={canvasContainerRef} className="reference-sketchbook-canvas" />
+      </div>
+
+      {/* Ambient spread ground shadow */}
+      <div ref={shadowRef} className="reference-spread-ambient-shadow" />
+    </div>
+  );
+}
+
+export default ReferenceSketchbookReader;

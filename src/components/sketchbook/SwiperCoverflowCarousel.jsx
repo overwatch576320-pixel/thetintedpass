@@ -3,6 +3,7 @@ import Swiper from "swiper/bundle";
 import "swiper/css/bundle";
 import { getResponsiveBookDimensions, calculateBookDimensions } from "./responsive-dimensions";
 import PhysicalBook3D from "./PhysicalBook3D";
+import ReferenceSketchbookReader from "./ReferenceSketchbookReader";
 import "./swiper-coverflow.css";
 
 const DEFAULT_BOOKS = [
@@ -222,7 +223,7 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
         stretch: -15,
         depth: 100,
         modifier: 1,
-        slideShadows: true,
+        slideShadows: false,
       },
 
       breakpoints: {
@@ -232,7 +233,7 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
             stretch: -10, // slightly tighter spacing on mobile
             depth: 100,
             modifier: 1,
-            slideShadows: true,
+            slideShadows: false,
           },
         },
         768: {
@@ -241,7 +242,7 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
             stretch: -15,
             depth: 100,
             modifier: 1,
-            slideShadows: true,
+            slideShadows: false,
           },
         },
       },
@@ -319,6 +320,12 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
         "--slide-height": `${dimensions.closedHeight}px`,
       }}
       aria-label="Swiper Coverflow Carousel"
+      onClick={(e) => {
+        // Close book if clicking background outside reader during reading mode
+        if (isReading && !e.target.closest(".reference-sketchbook-root")) {
+          handleClose("backdrop");
+        }
+      }}
     >
       <div ref={swiperRef} className="swiper">
         <div className="swiper-wrapper">
@@ -334,15 +341,22 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
                 book={slide}
                 dimensions={dimensions}
                 isActive={index === activeRealIndex}
-                isReading={isReading && readingBook?.id === slide.id}
-                onOpen={() => {}}
-                onClose={handleClose}
-                onProgressChange={handleProgressChange}
+                isReading={false}
               />
             </div>
           ))}
         </div>
       </div>
+
+      {/* Authentic Reference 3D Sketchbook Reading Engine */}
+      {isReading && readingBook && (
+        <ReferenceSketchbookReader
+          book={readingBook}
+          dimensions={dimensions}
+          onClose={handleClose}
+          onProgressChange={handleProgressChange}
+        />
+      )}
     </div>
   );
 }

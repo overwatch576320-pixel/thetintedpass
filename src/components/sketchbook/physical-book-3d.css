@@ -70,6 +70,9 @@
   object-position: center;
   display: block;
   pointer-events: none;
+  opacity: 1 !important;
+  mix-blend-mode: normal !important;
+  filter: none !important;
 }
 
 /* Debossed spine hinge groove where the board hinges from the spine */
