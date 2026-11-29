@@ -155,6 +155,8 @@ export function ReferenceSketchbookReader({
       currentScaleRef.current = scale;
       if (frameRef.current) {
         frameRef.current.style.transform = `scale(${scale})`;
+        const closedShadow = Math.max(0, 1 - openProgress * 4);
+        frameRef.current.style.setProperty("--closed-shadow-opacity", closedShadow.toFixed(2));
       }
       if (shadowRef.current) {
         shadowRef.current.style.transform = `translateX(${spreadState.center * singlePageWidth * scale}px) scale(${scale})`;
