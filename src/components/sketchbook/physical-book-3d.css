@@ -47,7 +47,7 @@
   height: 100%;
   transform-origin: left center;
   transform-style: preserve-3d;
-  border-radius: 8px;
+  border-radius: 2px;
   will-change: transform;
   cursor: pointer;
 }
@@ -57,7 +57,7 @@
   inset: 0;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  border-radius: 8px;
+  border-radius: 2px;
   overflow: hidden;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
   background-color: var(--book-cover-color, #1b3358);
@@ -98,7 +98,7 @@
 .cover-board-highlight {
   position: absolute;
   inset: 0;
-  border-radius: 8px;
+  border-radius: 2px;
   box-shadow: inset 1px 1px 1px rgba(255, 255, 255, 0.18), inset -1px -1px 2px rgba(0, 0, 0, 0.35);
   pointer-events: none;
   z-index: 3;
@@ -111,7 +111,7 @@
   transform: rotateY(180deg);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  border-radius: 8px;
+  border-radius: 2px;
   overflow: hidden;
   background-color: var(--book-cover-color, #1b3358);
   display: flex;
@@ -177,7 +177,7 @@
   height: 100%;
   transform-origin: left center;
   transform-style: preserve-3d;
-  border-radius: 8px;
+  border-radius: 2px;
   will-change: transform;
 }
 
@@ -186,7 +186,7 @@
   inset: 0;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  border-radius: 8px;
+  border-radius: 2px;
   overflow: hidden;
   background-color: var(--book-cover-color, #1b3358);
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
@@ -227,7 +227,7 @@
   transform: rotateY(180deg);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  border-radius: 8px;
+  border-radius: 2px;
   background-color: var(--book-cover-color, #1b3358);
   padding: 24px 20px;
   display: flex;
@@ -380,7 +380,7 @@
   height: 100%;
   transform-origin: left center;
   transform-style: preserve-3d;
-  border-radius: 6px;
+  border-radius: 2px;
   background-color: #fbf8f0;
   box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35);
   overflow: hidden;
@@ -390,8 +390,8 @@
 /* Base Left Page (resting on open left board) */
 .spread-base-left {
   left: -100%;
-  border-top-left-radius: 6px;
-  border-bottom-left-radius: 6px;
+  border-top-left-radius: 2px;
+  border-bottom-left-radius: 2px;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
@@ -399,8 +399,8 @@
 /* Base Right Page (resting on open right board) */
 .spread-base-right {
   left: 0;
-  border-top-right-radius: 6px;
-  border-bottom-right-radius: 6px;
+  border-top-right-radius: 2px;
+  border-bottom-right-radius: 2px;
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
 }
@@ -419,7 +419,7 @@
   inset: 0;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  border-radius: 6px;
+  border-radius: 2px;
   overflow: hidden;
   background-color: #fbf8f0;
 }
@@ -430,7 +430,7 @@
   transform: rotateY(180deg);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  border-radius: 6px;
+  border-radius: 2px;
   overflow: hidden;
   background-color: #fbf8f0;
 }

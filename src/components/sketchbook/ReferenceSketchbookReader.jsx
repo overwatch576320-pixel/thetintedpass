@@ -9,12 +9,12 @@ import "./reference-sketchbook-reader.css";
  */
 function getSpreadState(n, totalSpreads) {
   if (n === 0) {
-    return { center: -0.5, left: 1, width: 1, leftRadius: 0, rightRadius: 16, leftContact: 0, rightContact: 1 };
+    return { center: -0.5, left: 1, width: 1, leftRadius: 0, rightRadius: 2, leftContact: 0, rightContact: 1 };
   }
   if (n === totalSpreads) {
-    return { center: 0.5, left: 0, width: 1, leftRadius: 16, rightRadius: 0, leftContact: 1, rightContact: 0 };
+    return { center: 0.5, left: 0, width: 1, leftRadius: 2, rightRadius: 0, leftContact: 1, rightContact: 0 };
   }
-  return { center: 0, left: 0, width: 2, leftRadius: 14, rightRadius: 14, leftContact: 1, rightContact: 1 };
+  return { center: 0, left: 0, width: 2, leftRadius: 2, rightRadius: 2, leftContact: 1, rightContact: 1 };
 }
 
 /**

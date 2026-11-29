@@ -41,7 +41,7 @@
   height: 396px !important;
   max-height: 396px !important;
   flex-shrink: 0 !important;
-  border-radius: 8px;
+  border-radius: 2px;
   overflow: visible !important;
   transform-style: preserve-3d !important;
   cursor: grab;
@@ -115,11 +115,11 @@
     max-width: 210px !important;
     height: 297px !important;
     max-height: 297px !important;
-    border-radius: 8px;
+    border-radius: 2px;
   }
   .swiper-3d .swiper-slide-shadow-left,
   .swiper-3d .swiper-slide-shadow-right {
-    border-radius: 8px;
+    border-radius: 2px;
   }
 }
 
@@ -137,10 +137,10 @@
     max-width: var(--slide-width, 175px) !important;
     height: var(--slide-height, 248px) !important;
     max-height: var(--slide-height, 248px) !important;
-    border-radius: 8px;
+    border-radius: 2px;
   }
   .swiper-3d .swiper-slide-shadow-left,
   .swiper-3d .swiper-slide-shadow-right {
-    border-radius: 8px;
+    border-radius: 2px;
   }
 }

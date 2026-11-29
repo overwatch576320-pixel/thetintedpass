@@ -51,13 +51,13 @@
   height: 100%;
   overflow: hidden;
   padding: 0;
-  border-radius: 0 16px 16px 0;
+  border-radius: 0 2px 2px 0;
   background-color: var(--sketchbook-cover);
   box-shadow: inset 2px 0 4px rgba(255, 255, 255, 0.08), inset -2px 0 4px rgba(0, 0, 0, 0.4);
 }
 
 .sketchbook-cover.is-back-cover {
-  border-radius: 16px 0 0 16px;
+  border-radius: 2px 0 0 2px;
 }
 
 .cover-stock-image {
@@ -92,7 +92,7 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border-radius: 0 16px 16px 0;
+  border-radius: 0 2px 2px 0;
   z-index: 2;
 }
 
@@ -286,11 +286,11 @@
 }
 
 .sketch-page.is-left {
-  border-radius: 14px 0 0 14px;
+  border-radius: 2px 0 0 2px;
 }
 
 .sketch-page.is-right {
-  border-radius: 0 14px 14px 0;
+  border-radius: 0 2px 2px 0;
 }
 
 .sketch-paper.mobile-book-paper {
@@ -850,12 +850,12 @@
 
 .sketch-spread-ground span:first-child {
   left: 0;
-  border-radius: 14px 0 0 14px;
+  border-radius: 2px 0 0 2px;
 }
 
 .sketch-spread-ground span:last-child {
   left: 50%;
-  border-radius: 0 14px 14px 0;
+  border-radius: 0 2px 2px 0;
 }
 
 .sketch-desktop-dom .sketch-dom-page:first-child .sketch-paper {
