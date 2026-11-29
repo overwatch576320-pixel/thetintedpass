@@ -54,20 +54,11 @@
   cursor: grabbing;
 }
 
-/* Reading Mode: keep 3D context intact on flanking slides (never apply filter/opacity to slide container) */
+/* Reading Mode: continuous depth-of-field blur on flanking slides */
 .coverflow-carousel-container.is-reading .swiper-slide:not(.swiper-slide-active) {
+  filter: blur(var(--reading-blur, 0px)) !important;
+  opacity: var(--reading-opacity, 1) !important;
   pointer-events: none;
-}
-
-/* Reading focus dimming applied directly to exterior cover without breaking 3D context */
-.coverflow-carousel-container.is-reading .swiper-slide:not(.swiper-slide-active) .cover-face-exterior::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, var(--reading-dim, 0));
-  pointer-events: none;
-  border-radius: 2px;
-  transition: background 0.15s ease;
 }
 
 .coverflow-carousel-container.is-reading .swiper-slide.swiper-slide-active {

@@ -288,15 +288,16 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
     }
   };
 
-  // Continuous background dim callback driven directly by gesture progress
-  // Dimming is applied inside book faces to keep 3D transforms completely unflattened
+  // Continuous background blur callback driven directly by gesture progress
   const handleProgressChange = useCallback((prog) => {
     const container = containerRef.current;
     if (!container) return;
 
     const clamped = Math.max(0, Math.min(1, prog));
-    const dim = clamped * 0.45;
-    container.style.setProperty("--reading-dim", dim.toFixed(2));
+    const blurPx = clamped * 14;
+    const opacity = 1.0 - clamped * 0.65;
+    container.style.setProperty("--reading-blur", `${blurPx.toFixed(1)}px`);
+    container.style.setProperty("--reading-opacity", opacity.toFixed(2));
   }, []);
 
   // Book closing callback
@@ -306,7 +307,8 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
 
     const container = containerRef.current;
     if (container) {
-      container.style.setProperty("--reading-dim", "0");
+      container.style.setProperty("--reading-blur", "0px");
+      container.style.setProperty("--reading-opacity", "1");
     }
   }, []);
 

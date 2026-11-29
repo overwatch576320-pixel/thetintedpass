@@ -27,19 +27,6 @@
   will-change: transform;
 }
 
-/* Matching multi-layer resting book shadow when book is closed or settling */
-.reference-sketchbook-frame::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 2px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-  opacity: var(--closed-shadow-opacity, 0);
-  pointer-events: none;
-  transition: opacity 0.15s ease;
-  z-index: 0;
-}
-
 .reference-sketchbook-frame:active {
   cursor: grabbing;
 }
