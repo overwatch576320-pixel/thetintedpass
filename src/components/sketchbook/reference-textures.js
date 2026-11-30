@@ -93,7 +93,7 @@ export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 39
 
     ctx.fillStyle = "#1c1815";
     ctx.font = "bold 18px Georgia, serif";
-    ctx.fillText(book.title || "Ladakh Atelier", 26, 74);
+    ctx.fillText(book.endpaperTitle || "Ladakh Atelier", 26, 74);
 
     ctx.fillStyle = "#5c5448";
     ctx.font = "italic 11px Georgia, serif";

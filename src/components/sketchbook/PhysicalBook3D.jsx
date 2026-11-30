@@ -111,7 +111,7 @@ export function PhysicalBook3D({
         >
           <div className="spine-lighting-gradient" />
           <div className="spine-headband spine-headband-top" />
-          <div className="spine-title-text">{book.title || "SKETCHBOOK"}</div>
+          {book.spineTitle && <div className="spine-title-text">{book.spineTitle}</div>}
           <div className="spine-headband spine-headband-bottom" />
         </div>
 

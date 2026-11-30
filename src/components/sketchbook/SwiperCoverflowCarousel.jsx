@@ -6,41 +6,88 @@ import PhysicalBook3D from "./PhysicalBook3D";
 import ReferenceSketchbookReader from "./ReferenceSketchbookReader";
 import "./swiper-coverflow.css";
 
-const DEFAULT_BOOKS = [
+/**
+ * 1. THE FIVE SELECTED HOMEPAGE CAROUSEL BOOKS
+ * Structured as separate, identifiable collections ready for independent content and folios.
+ * No titles, labels, or captions are displayed on the website — only the pure hardcover artwork.
+ */
+export const VISIBLE_BOOKS = [
   {
-    id: "slide-1",
-    title: "Alchi Choskor",
-    subtitle: "Ultramarine & Lapis Studies",
+    id: "the-artist-behind-the-pass",
+    title: "The Artist Behind the Pass",
     image: "/editorial/sketchbook-a4-cover.jpg",
     coverColor: "#1b3358",
     edgeColor: "#0f1e33",
     pages: [
-      { id: "p1", pageNumber: 1, title: "Alchi Monastery Study", image: "/editorial/sketch-placeholder-1.png", isBlank: false },
-      { id: "p2", pageNumber: 2, title: "Lapis Lazuli Mineral Wash", image: "/editorial/sketch-placeholder-2.png", isBlank: false },
-      { id: "p3", pageNumber: 3, title: "Courtyard Samovar", image: "/editorial/sketch-tea-stall.png", isBlank: false },
-      { id: "p4", pageNumber: 4, title: "Monastic Window Herbs", image: "/editorial/sketch-window-plants.png", isBlank: false },
-      { id: "p5", pageNumber: 5, title: "Village Dog Sunning", image: "/editorial/sketch-sleeping-dog.png", isBlank: false },
-      { id: "p6", pageNumber: 6, title: "Archival Cotton Folio", isBlank: true },
+      { id: "abp-1", pageNumber: 1, title: "Alchi Monastery Study", image: "/editorial/sketch-placeholder-1.png", isBlank: false },
+      { id: "abp-2", pageNumber: 2, title: "Lapis Lazuli Mineral Wash", image: "/editorial/sketch-placeholder-2.png", isBlank: false },
+      { id: "abp-3", pageNumber: 3, title: "Courtyard Samovar", image: "/editorial/sketch-tea-stall.png", isBlank: false },
+      { id: "abp-4", pageNumber: 4, title: "Monastic Window Herbs", image: "/editorial/sketch-window-plants.png", isBlank: false },
+      { id: "abp-5", pageNumber: 5, title: "Village Dog Sunning", image: "/editorial/sketch-sleeping-dog.png", isBlank: false },
+      { id: "abp-6", pageNumber: 6, title: "Archival Cotton Folio", isBlank: true },
     ],
   },
   {
-    id: "slide-2",
-    title: "Basgo Citadel",
-    subtitle: "Trans-Himalayan Pass Journal",
+    id: "the-journeys",
+    title: "The Journeys",
+    image: "/editorial/eiger-path.jpg",
+    coverColor: "#135460",
+    edgeColor: "#0b3138",
+    pages: [
+      { id: "j-1", pageNumber: 1, title: "Trans-Himalayan Trailhead", image: "/editorial/eiger-path.jpg", isBlank: false },
+      { id: "j-2", pageNumber: 2, title: "Meltwater Stream Studies", image: "/editorial/oil-clouds.jpg", isBlank: false },
+      { id: "j-3", pageNumber: 3, title: "Sanctuary Tea Stall", image: "/editorial/sketch-tea-stall.png", isBlank: false },
+      { id: "j-4", pageNumber: 4, title: "Valley Trail Bench", image: "/editorial/sketch-park-bench.png", isBlank: false },
+      { id: "j-5", pageNumber: 5, title: "Pure Archival Paper", isBlank: true },
+    ],
+  },
+  {
+    id: "the-living-atlas",
+    title: "The Living Atlas",
+    image: "/editorial/topographic-relief.jpg",
+    coverColor: "#1a5276",
+    edgeColor: "#11344a",
+    pages: [
+      { id: "tla-1", pageNumber: 1, title: "Pangong Topography", image: "/editorial/topographic-relief.jpg", isBlank: false },
+      { id: "tla-2", pageNumber: 2, title: "Lapis Mineral Wash", image: "/editorial/sketch-placeholder-2.png", isBlank: false },
+      { id: "tla-3", pageNumber: 3, title: "Living Landscape Folio", isBlank: true },
+    ],
+  },
+  {
+    id: "the-artists-fieldwork",
+    title: "The Artist's Fieldwork",
     image: "/editorial/mountain-peaks.jpg",
     coverColor: "#1c2328",
     edgeColor: "#101417",
     pages: [
-      { id: "b1", pageNumber: 1, title: "Citadel Stone Ramparts", image: "/editorial/mountain-peaks.jpg", isBlank: false },
-      { id: "b2", pageNumber: 2, title: "Obsidian Slate Journal", image: "/editorial/mountain-notes.jpg", isBlank: false },
-      { id: "b3", pageNumber: 3, title: "High Pass Ridge Path", image: "/editorial/contour-route.jpg", isBlank: false },
-      { id: "b4", pageNumber: 4, title: "Plein Air Trail Marker", image: "/editorial/traveler-trail.png", isBlank: false },
-      { id: "b5", pageNumber: 5, title: "Topographic Study", image: "/editorial/topographic-relief.jpg", isBlank: false },
-      { id: "b6", pageNumber: 6, title: "Archival Field Folio", isBlank: true },
+      { id: "taf-1", pageNumber: 1, title: "Citadel Stone Ramparts", image: "/editorial/mountain-peaks.jpg", isBlank: false },
+      { id: "taf-2", pageNumber: 2, title: "Obsidian Slate Journal", image: "/editorial/mountain-notes.jpg", isBlank: false },
+      { id: "taf-3", pageNumber: 3, title: "High Pass Ridge Path", image: "/editorial/contour-route.jpg", isBlank: false },
+      { id: "taf-4", pageNumber: 4, title: "Plein Air Trail Marker", image: "/editorial/traveler-trail.png", isBlank: false },
+      { id: "taf-5", pageNumber: 5, title: "Archival Field Folio", isBlank: true },
     ],
   },
   {
-    id: "slide-3",
+    id: "field-notes-and-stories",
+    title: "Field Notes & Stories",
+    image: "/editorial/mountain-notes.jpg",
+    coverColor: "#34495e",
+    edgeColor: "#212f3d",
+    pages: [
+      { id: "fns-1", pageNumber: 1, title: "High Pass Field Study", image: "/editorial/mountain-notes.jpg", isBlank: false },
+      { id: "fns-2", pageNumber: 2, title: "Raven at Approach", image: "/editorial/sketch-utility-pole.png", isBlank: false },
+      { id: "fns-3", pageNumber: 3, title: "Cotton Paper Folio", isBlank: true },
+    ],
+  },
+];
+
+/**
+ * 2. PRESERVED ARCHIVAL BOOKS (100% Intact & Recoverable)
+ * The other five books preserved for future reintroduction.
+ */
+export const ARCHIVED_BOOKS = [
+  {
+    id: "slide-3-hemis",
     title: "Hemis Monastery",
     subtitle: "Monastic Ochre & Murals",
     image: "/editorial/dark-forest.jpg",
@@ -56,7 +103,7 @@ const DEFAULT_BOOKS = [
     ],
   },
   {
-    id: "slide-4",
+    id: "slide-4-nubra",
     title: "Nubra Valley",
     subtitle: "Himalayan Juniper & Dunes",
     image: "/editorial/artidote-editorial.jpg",
@@ -72,23 +119,7 @@ const DEFAULT_BOOKS = [
     ],
   },
   {
-    id: "slide-5",
-    title: "Likir Sanctuary",
-    subtitle: "Tibetan Turquoise Atelier",
-    image: "/editorial/eiger-path.jpg",
-    coverColor: "#135460",
-    edgeColor: "#0b3138",
-    pages: [
-      { id: "l1", pageNumber: 1, title: "Tibetan Turquoise Sanctuary", image: "/editorial/eiger-path.jpg", isBlank: false },
-      { id: "l2", pageNumber: 2, title: "Meltwater Stream Studies", image: "/editorial/oil-clouds.jpg", isBlank: false },
-      { id: "l3", pageNumber: 3, title: "Sanctuary Tea Stall", image: "/editorial/sketch-tea-stall.png", isBlank: false },
-      { id: "l4", pageNumber: 4, title: "Clay Herb Containers", image: "/editorial/sketch-window-plants.png", isBlank: false },
-      { id: "l5", pageNumber: 5, title: "Valley Trail Bench", image: "/editorial/sketch-park-bench.png", isBlank: false },
-      { id: "l6", pageNumber: 6, title: "Pure Archival Paper", isBlank: true },
-    ],
-  },
-  {
-    id: "slide-6",
+    id: "slide-6-zanskar",
     title: "Zanskar Gorge",
     subtitle: "Contour & River Study",
     image: "/editorial/contour-route.jpg",
@@ -102,33 +133,7 @@ const DEFAULT_BOOKS = [
     ],
   },
   {
-    id: "slide-7",
-    title: "Khardung La",
-    subtitle: "High Pass Graphite",
-    image: "/editorial/mountain-notes.jpg",
-    coverColor: "#34495e",
-    edgeColor: "#212f3d",
-    pages: [
-      { id: "k1", pageNumber: 1, title: "High Pass Field Study", image: "/editorial/mountain-notes.jpg", isBlank: false },
-      { id: "k2", pageNumber: 2, title: "Raven at Approach", image: "/editorial/sketch-utility-pole.png", isBlank: false },
-      { id: "k3", pageNumber: 3, title: "Cotton Paper Folio", isBlank: true },
-    ],
-  },
-  {
-    id: "slide-8",
-    title: "Pangong Tso",
-    subtitle: "Ultramarine Saline Lake",
-    image: "/editorial/topographic-relief.jpg",
-    coverColor: "#1a5276",
-    edgeColor: "#11344a",
-    pages: [
-      { id: "pt1", pageNumber: 1, title: "Pangong Topography", image: "/editorial/topographic-relief.jpg", isBlank: false },
-      { id: "pt2", pageNumber: 2, title: "Lapis Mineral Wash", image: "/editorial/sketch-placeholder-2.png", isBlank: false },
-      { id: "pt3", pageNumber: 3, title: "Plein Air Folio", isBlank: true },
-    ],
-  },
-  {
-    id: "slide-9",
+    id: "slide-9-lamayuru",
     title: "Lamayuru Moonland",
     subtitle: "Sedimentary Formations",
     image: "/editorial/vintage-relief.jpg",
@@ -141,7 +146,7 @@ const DEFAULT_BOOKS = [
     ],
   },
   {
-    id: "slide-10",
+    id: "slide-10-shey",
     title: "Shey Palace",
     subtitle: "Monastic Wall Terraces",
     image: "/editorial/traveler-trail.png",
@@ -154,6 +159,9 @@ const DEFAULT_BOOKS = [
     ],
   },
 ];
+
+export const ALL_TEN_BOOKS = [...VISIBLE_BOOKS, ...ARCHIVED_BOOKS];
+export const DEFAULT_BOOKS = VISIBLE_BOOKS;
 
 /**
  * SwiperCoverflowCarousel
