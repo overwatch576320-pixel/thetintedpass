@@ -16,8 +16,8 @@ export const VISIBLE_BOOKS = [
     id: "the-artist-behind-the-pass",
     title: "The Artist Behind the Pass",
     image: "/editorial/cover-the-artist-behind-the-pass.jpg",
-    coverColor: "#222b38",
-    edgeColor: "#111822",
+    coverColor: "#54524d",
+    edgeColor: "#2d2c28",
     pages: [
       { id: "abp-1", pageNumber: 1, title: "The Artist Behind the Pass Study", image: "/editorial/cover-the-artist-behind-the-pass.jpg", isBlank: false },
       { id: "abp-2", pageNumber: 2, title: "Lapis Lazuli Mineral Wash", image: "/editorial/sketch-placeholder-2.png", isBlank: false },
@@ -28,11 +28,23 @@ export const VISIBLE_BOOKS = [
     ],
   },
   {
+    id: "the-living-atlas",
+    title: "The Living Atlas",
+    image: "/editorial/cover-the-living-atlas.jpg",
+    coverColor: "#7a1c14",
+    edgeColor: "#420d09",
+    pages: [
+      { id: "tla-1", pageNumber: 1, title: "The Living Atlas Study", image: "/editorial/cover-the-living-atlas.jpg", isBlank: false },
+      { id: "tla-2", pageNumber: 2, title: "Lapis Mineral Wash", image: "/editorial/sketch-placeholder-2.png", isBlank: false },
+      { id: "tla-3", pageNumber: 3, title: "Living Landscape Folio", isBlank: true },
+    ],
+  },
+  {
     id: "the-journeys",
     title: "The Journeys",
     image: "/editorial/cover-the-journeys.jpg",
-    coverColor: "#1d2e28",
-    edgeColor: "#0d1714",
+    coverColor: "#142621",
+    edgeColor: "#091411",
     pages: [
       { id: "j-1", pageNumber: 1, title: "The Journeys Trailhead", image: "/editorial/cover-the-journeys.jpg", isBlank: false },
       { id: "j-2", pageNumber: 2, title: "Meltwater Stream Studies", image: "/editorial/oil-clouds.jpg", isBlank: false },
@@ -42,23 +54,11 @@ export const VISIBLE_BOOKS = [
     ],
   },
   {
-    id: "the-living-atlas",
-    title: "The Living Atlas",
-    image: "/editorial/cover-the-living-atlas.jpg",
-    coverColor: "#1e3a5f",
-    edgeColor: "#102138",
-    pages: [
-      { id: "tla-1", pageNumber: 1, title: "The Living Atlas Study", image: "/editorial/cover-the-living-atlas.jpg", isBlank: false },
-      { id: "tla-2", pageNumber: 2, title: "Lapis Mineral Wash", image: "/editorial/sketch-placeholder-2.png", isBlank: false },
-      { id: "tla-3", pageNumber: 3, title: "Living Landscape Folio", isBlank: true },
-    ],
-  },
-  {
     id: "the-artists-fieldwork",
     title: "The Artist's Fieldwork",
     image: "/editorial/cover-the-artists-fieldwork.jpg",
-    coverColor: "#283747",
-    edgeColor: "#151f28",
+    coverColor: "#1e2c3a",
+    edgeColor: "#0e1720",
     pages: [
       { id: "taf-1", pageNumber: 1, title: "The Artist's Fieldwork Study", image: "/editorial/cover-the-artists-fieldwork.jpg", isBlank: false },
       { id: "taf-2", pageNumber: 2, title: "Obsidian Slate Journal", image: "/editorial/mountain-notes.jpg", isBlank: false },
@@ -71,8 +71,8 @@ export const VISIBLE_BOOKS = [
     id: "field-notes-and-stories",
     title: "Field Notes & Stories",
     image: "/editorial/cover-field-notes-and-stories.jpg",
-    coverColor: "#352a22",
-    edgeColor: "#1f1712",
+    coverColor: "#261d17",
+    edgeColor: "#140f0b",
     pages: [
       { id: "fns-1", pageNumber: 1, title: "Field Notes & Stories Study", image: "/editorial/cover-field-notes-and-stories.jpg", isBlank: false },
       { id: "fns-2", pageNumber: 2, title: "Raven at Approach", image: "/editorial/sketch-utility-pole.png", isBlank: false },
