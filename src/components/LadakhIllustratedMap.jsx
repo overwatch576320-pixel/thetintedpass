@@ -229,7 +229,7 @@ const MOBILE_MAX_ZOOM = 2.8;
 const DOUBLE_TAP_WINDOW_MS = 310;
 const DOUBLE_TAP_MAX_DIST_PX = 40;
 const SINGLE_TAP_DELAY_MS = 230;
-const TAP_MOVE_THRESHOLD_PX = 10;
+const TAP_MOVE_THRESHOLD_PX = 8;
 
 function getTouchPairMetrics(t0, t1) {
   return {
@@ -239,9 +239,11 @@ function getTouchPairMetrics(t0, t1) {
   };
 }
 
-function clientToSvgRel(clientX, clientY, svgEl, vbW, vbH) {
+function getSvgContentMetrics(svgEl, vbW, vbH) {
   const rect = svgEl.getBoundingClientRect();
-  if (!rect.width || !rect.height) return { relX: 0.5, relY: 0.5 };
+  if (!rect.width || !rect.height) {
+    return { rect, contentW: 1, contentH: 1, offsetX: 0, offsetY: 0 };
+  }
   const svgAspect = vbW / vbH;
   const boxAspect = rect.width / rect.height;
   let contentW = rect.width;
@@ -257,6 +259,12 @@ function clientToSvgRel(clientX, clientY, svgEl, vbW, vbH) {
     offsetY = (rect.height - contentH) / 2;
   }
 
+  return { rect, contentW, contentH, offsetX, offsetY };
+}
+
+function clientToSvgRel(clientX, clientY, svgEl, vbW, vbH) {
+  const { rect, contentW, contentH, offsetX, offsetY } = getSvgContentMetrics(svgEl, vbW, vbH);
+  if (!rect.width || !rect.height) return { relX: 0.5, relY: 0.5 };
   return {
     relX: (clientX - rect.left - offsetX) / contentW,
     relY: (clientY - rect.top - offsetY) / contentH
@@ -293,6 +301,8 @@ export default function LadakhIllustratedMap({
     mode: "idle",
     startX: 0,
     startY: 0,
+    lastSingleX: 0,
+    lastSingleY: 0,
     moved: false,
     hadMultiTouch: false,
     targetStationId: null,
@@ -446,6 +456,8 @@ export default function LadakhIllustratedMap({
         g.mode = "tap-candidate";
         g.startX = t.clientX;
         g.startY = t.clientY;
+        g.lastSingleX = t.clientX;
+        g.lastSingleY = t.clientY;
         g.moved = false;
         g.hadMultiTouch = false;
         g.targetStationId = stationId;
@@ -503,13 +515,45 @@ export default function LadakhIllustratedMap({
         return;
       }
 
-      if (e.touches.length === 1 && g.mode === "tap-candidate") {
+      if (e.touches.length === 1) {
         const t = e.touches[0];
-        if (Math.hypot(t.clientX - g.startX, t.clientY - g.startY) > TAP_MOVE_THRESHOLD_PX) {
+
+        if (g.mode === "tap-candidate") {
+          if (Math.hypot(t.clientX - g.startX, t.clientY - g.startY) <= TAP_MOVE_THRESHOLD_PX) {
+            return;
+          }
           g.moved = true;
           clearPendingTap();
           lastTapRef.current = null;
           suppressClickUntilRef.current = performance.now() + 500;
+          g.lastSingleX = t.clientX;
+          g.lastSingleY = t.clientY;
+          g.mode = zoomRef.current > 1.02 ? "pan" : "dragged";
+        }
+
+        if (g.mode === "pan") {
+          if (e.cancelable) e.preventDefault();
+          suppressClickUntilRef.current = performance.now() + 500;
+
+          if (zoomRef.current <= 1.02) {
+            g.lastSingleX = t.clientX;
+            g.lastSingleY = t.clientY;
+            return;
+          }
+
+          const vb = viewBoxRef.current;
+          const { contentW, contentH } = getSvgContentMetrics(svgEl, vb.w, vb.h);
+          if (contentW > 1 && contentH > 1) {
+            const dxPx = t.clientX - g.lastSingleX;
+            const dyPx = t.clientY - g.lastSingleY;
+            const scaleX = vb.w / contentW;
+            const scaleY = vb.h / contentH;
+            const nextBox = clampViewBox(vb.x - dxPx * scaleX, vb.y - dyPx * scaleY, vb.w, vb.h);
+            commitView(zoomRef.current, nextBox);
+          }
+
+          g.lastSingleX = t.clientX;
+          g.lastSingleY = t.clientY;
         }
       }
     };
@@ -517,22 +561,37 @@ export default function LadakhIllustratedMap({
     const handleTouchEnd = (e) => {
       const g = touchStateRef.current;
 
-      // One finger lifted while the other remains down after a pinch/pan
-      if (e.touches.length > 0) {
+      // Transition cleanly from 2 fingers back to 1 remaining finger without triggering taps or jumps
+      if (e.touches.length === 1) {
+        const rem = e.touches[0];
         if (g.hadMultiTouch || g.mode === "pinch-pan") {
           suppressClickUntilRef.current = performance.now() + 550;
-          g.mode = "post-pinch-cooldown";
+          g.hadMultiTouch = true;
+          g.moved = true;
+          g.lastSingleX = rem.clientX;
+          g.lastSingleY = rem.clientY;
+          g.mode = zoomRef.current > 1.02 ? "pan" : "post-pinch-cooldown";
         }
         return;
       }
 
+      if (e.touches.length > 1) {
+        if (e.cancelable) e.preventDefault();
+        const { midX, midY, dist } = getTouchPairMetrics(e.touches[0], e.touches[1]);
+        g.prevMidX = midX;
+        g.prevMidY = midY;
+        g.prevDist = dist;
+        return;
+      }
+
       // All fingers lifted
-      if (g.hadMultiTouch || g.mode === "pinch-pan" || g.mode === "post-pinch-cooldown") {
+      if (g.hadMultiTouch || g.moved || g.mode === "pan" || g.mode === "pinch-pan" || g.mode === "post-pinch-cooldown") {
         suppressClickUntilRef.current = performance.now() + 550;
-        if (zoomRef.current <= 1.02) {
+        if (g.hadMultiTouch && zoomRef.current <= 1.02) {
           animateViewTo(1, { x: 0, y: 0, w: MAP_W, h: MAP_H }, 140);
         }
         g.mode = "idle";
+        g.moved = false;
         g.hadMultiTouch = false;
         return;
       }
@@ -601,6 +660,7 @@ export default function LadakhIllustratedMap({
     const handleTouchCancel = () => {
       clearPendingTap();
       touchStateRef.current.mode = "idle";
+      touchStateRef.current.moved = false;
       touchStateRef.current.hadMultiTouch = false;
       suppressClickUntilRef.current = performance.now() + 400;
     };

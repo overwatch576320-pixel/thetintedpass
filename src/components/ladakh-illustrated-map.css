@@ -54,17 +54,13 @@
   transition: opacity 0.2s ease;
 }
 
-.illustrated-map-shell:not(.is-mobile).is-zoomed .illustrated-map-svg {
+.illustrated-map-shell.is-zoomed .illustrated-map-svg {
   cursor: grab;
   touch-action: none;
 }
 
 .illustrated-map-shell:not(.is-mobile).is-zoomed .illustrated-map-svg:active {
   cursor: grabbing;
-}
-
-.illustrated-map-shell.is-mobile .illustrated-map-svg {
-  touch-action: pan-y;
 }
 
 /* Regional Cartographic Watermarks */
