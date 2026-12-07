@@ -251,7 +251,7 @@ body.mobile-menu-active {
 .site-background-canvas {
   position: absolute;
   inset: -14px;
-  background-image: url("./assets/site-background.png");
+
   background-repeat: no-repeat;
   background-position: center center;
   background-size: cover;
@@ -259,6 +259,12 @@ body.mobile-menu-active {
   pointer-events: none;
   animation: atmosphericStillness 90s ease-in-out infinite alternate;
   will-change: transform;
+}
+
+@media (min-width: 768px) {
+  .site-background-canvas {
+    background-image: url("https://ik.imagekit.io/thetintedpass/thetintedpass/SAM00409.png?tr=w-2560,f-auto,q-85");
+  }
 }
 
 @keyframes atmosphericStillness {
@@ -4342,6 +4348,7 @@ body.mobile-menu-active {
     animation: none;
     transform: none !important;
     background-size: cover;
+    background-image: url("https://ik.imagekit.io/thetintedpass/thetintedpass/SAM00409.png?tr=w-1080,f-auto,q-80");
     background-position: center bottom;
   }
 
