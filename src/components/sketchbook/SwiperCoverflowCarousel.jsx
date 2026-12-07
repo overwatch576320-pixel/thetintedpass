@@ -1,7 +1,13 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import Swiper from "swiper/bundle";
 import "swiper/css/bundle";
-import { getResponsiveBookDimensions, calculateBookDimensions } from "./responsive-dimensions";
+import {
+  getResponsiveBookDimensions,
+  calculateBookDimensions,
+  getDesktopCoverflowMetrics,
+  getDesktopCoverflowScale,
+  DESKTOP_BOOK_DEPTH_PX,
+} from "./responsive-dimensions";
 import PhysicalBook3D from "./PhysicalBook3D";
 import ReferenceSketchbookReader from "./ReferenceSketchbookReader";
 import "./swiper-coverflow.css";
@@ -181,26 +187,83 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
   const [isReading, setIsReading] = useState(false);
   const [readingBook, setReadingBook] = useState(null);
 
-  // Responsive dimensions calculated from window width (card = closed physical book)
+  const stageSizeRef = useRef({ width: 0, height: 0 });
+  const [stageWidthState, setStageWidthState] = useState(0);
+
+  // Responsive dimensions calculated from actual desktop carousel stage size & viewport
   const [dimensions, setDimensions] = useState(() =>
-    getResponsiveBookDimensions(typeof window !== "undefined" ? window.innerWidth : 1280)
+    getResponsiveBookDimensions(
+      typeof window !== "undefined" ? window.innerWidth : 1280,
+      typeof window !== "undefined" ? window.innerHeight : 900,
+      null
+    )
   );
 
-  // Sync dimensions on window resize
+  // Measure actual carousel stage container via ResizeObserver on desktop + window resize
   useEffect(() => {
-    const updateDims = () => {
+    const syncDimensions = (measuredStage) => {
       const w = typeof window !== "undefined" ? window.innerWidth : 1280;
-      const dims = getResponsiveBookDimensions(w);
-      setDimensions(dims);
+      const h = typeof window !== "undefined" ? window.innerHeight : 900;
+      if (measuredStage) {
+        stageSizeRef.current = measuredStage;
+        setStageWidthState((prev) => (prev !== measuredStage.width ? measuredStage.width : prev));
+      }
+      const dims = getResponsiveBookDimensions(w, h, stageSizeRef.current);
+      setDimensions((prev) =>
+        prev.closedWidth === dims.closedWidth &&
+        prev.closedHeight === dims.closedHeight &&
+        prev.isMobile === dims.isMobile
+          ? prev
+          : dims
+      );
     };
 
-    updateDims();
-    window.addEventListener("resize", updateDims);
+    const el = containerRef.current;
+    let observer = null;
+    if (el && typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver((entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const nextW = Math.round(entry.contentRect.width);
+        const nextH = Math.round(entry.contentRect.height);
+        if (nextW > 0 && nextH > 0) {
+          syncDimensions({ width: nextW, height: nextH });
+        }
+      });
+      observer.observe(el);
+    }
+
+    const onWindowResize = () => {
+      const rect = el ? el.getBoundingClientRect() : null;
+      const measured =
+        rect && rect.width > 0 && rect.height > 0
+          ? { width: Math.round(rect.width), height: Math.round(rect.height) }
+          : stageSizeRef.current;
+      syncDimensions(measured);
+    };
+
+    onWindowResize();
+    window.addEventListener("resize", onWindowResize);
 
     return () => {
-      window.removeEventListener("resize", updateDims);
+      window.removeEventListener("resize", onWindowResize);
+      if (observer) observer.disconnect();
     };
   }, []);
+
+  // Keep Swiper slide measurements & desktop coverflow positions synced when stage/book size changes
+  useEffect(() => {
+    const swiper = swiperInstance.current;
+    if (!swiper || swiper.destroyed) return;
+    requestAnimationFrame(() => {
+      if (!swiper.destroyed) {
+        swiper.update();
+        swiper.updateSlidesOffset();
+        swiper.updateProgress();
+        swiper.setTranslate(swiper.translate);
+      }
+    });
+  }, [dimensions.closedWidth, stageWidthState]);
 
   const openActiveBook = useCallback(() => {
     const swiper = swiperInstance.current;
@@ -214,6 +277,71 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
   // Swiper Coverflow initialization
   useEffect(() => {
     if (!swiperRef.current) return;
+
+    // Keep 2 books on each side of the center focal book across desktop widths
+    const balanceDesktopFiveSlideOrder = (s) => {
+      if (typeof window === "undefined" || window.innerWidth < 1024 || s.destroyed || s.slides.length !== 5) return;
+      let guard = 0;
+      while (s.activeIndex !== 2 && guard < 4) {
+        guard += 1;
+        if (s.activeIndex < 2) {
+          const last = s.slides[s.slides.length - 1];
+          if (!last) break;
+          s.slidesEl.prepend(last);
+          s.recalcSlides();
+          s.updateSlides();
+          s.slideTo(s.activeIndex + 1, 0, false, true);
+        } else {
+          const first = s.slides[0];
+          if (!first) break;
+          s.slidesEl.append(first);
+          s.recalcSlides();
+          s.updateSlides();
+          s.slideTo(s.activeIndex - 1, 0, false, true);
+        }
+      }
+      s.updateSlidesOffset();
+      s.updateProgress();
+      s.setTranslate(s.translate);
+    };
+
+    // Smooth non-linear 3D geometry on desktop derived directly from actual scale,
+    // rotation, book thickness, and CSS perspective(1200px) so all 5 books maintain
+    // exact progressive hierarchy (100% -> 77.5% -> 54%) and uniform screen gaps.
+    const refineDesktopCoverflowPositions = (s) => {
+      if (typeof window === "undefined" || window.innerWidth < 1024 || s.destroyed) return;
+      const { width: swiperWidth, slides: slideEls, slidesSizesGrid, translate } = s;
+      if (!slideEls || !slideEls.length || !swiperWidth) return;
+
+      const center = -translate + swiperWidth / 2;
+      const baseSize = slidesSizesGrid[0] || slideEls[0]?.offsetWidth || 220;
+      const { depthStep, rotateStep, quadA, quadB } = getDesktopCoverflowMetrics(
+        baseSize,
+        DESKTOP_BOOK_DEPTH_PX
+      );
+
+      for (let i = 0; i < slideEls.length; i += 1) {
+        const slideEl = slideEls[i];
+        const slideSize = slidesSizesGrid[i] || baseSize;
+        const slideOffset = slideEl.swiperSlideOffset ?? 0;
+        const centerOffset = (center - slideOffset - slideSize / 2) / slideSize;
+        const d = Math.abs(centerOffset);
+        const sign = centerOffset >= 0 ? 1 : -1;
+
+        const desiredDist = quadA * d + quadB * d * d;
+        let translateX = sign * (d * slideSize - desiredDist);
+        let translateZ = -depthStep * d;
+        let rotateY = rotateStep * centerOffset;
+        const scale = getDesktopCoverflowScale(d);
+
+        if (Math.abs(translateX) < 0.001) translateX = 0;
+        if (Math.abs(translateZ) < 0.001) translateZ = 0;
+        if (Math.abs(rotateY) < 0.001) rotateY = 0;
+
+        slideEl.style.transform = `translate3d(${translateX.toFixed(2)}px,0px,${translateZ.toFixed(2)}px) rotateX(0deg) rotateY(${rotateY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+        slideEl.style.zIndex = String(-Math.round(d) + 1);
+      }
+    };
 
     const swiper = new Swiper(swiperRef.current, {
       effect: "coverflow",
@@ -253,9 +381,71 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
             slideShadows: false,
           },
         },
+        1024: {
+          coverflowEffect: {
+            rotate: 24,
+            stretch: -12,
+            depth: 112,
+            scale: 0.84,
+            modifier: 1,
+            slideShadows: false,
+          },
+        },
+        1280: {
+          coverflowEffect: {
+            rotate: 24,
+            stretch: -16,
+            depth: 120,
+            scale: 0.84,
+            modifier: 1,
+            slideShadows: false,
+          },
+        },
+        1440: {
+          coverflowEffect: {
+            rotate: 24,
+            stretch: -18,
+            depth: 125,
+            scale: 0.84,
+            modifier: 1,
+            slideShadows: false,
+          },
+        },
+        1600: {
+          coverflowEffect: {
+            rotate: 24,
+            stretch: -18,
+            depth: 130,
+            scale: 0.84,
+            modifier: 1,
+            slideShadows: false,
+          },
+        },
+        1800: {
+          coverflowEffect: {
+            rotate: 24,
+            stretch: -20,
+            depth: 135,
+            scale: 0.84,
+            modifier: 1,
+            slideShadows: false,
+          },
+        },
       },
 
       on: {
+        afterInit(s) {
+          balanceDesktopFiveSlideOrder(s);
+          refineDesktopCoverflowPositions(s);
+        },
+        breakpoint(s) {
+          requestAnimationFrame(() => {
+            if (!s.animating) {
+              balanceDesktopFiveSlideOrder(s);
+              refineDesktopCoverflowPositions(s);
+            }
+          });
+        },
         slideChange(s) {
           setActiveRealIndex(s.realIndex);
         },
@@ -268,6 +458,10 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
         },
       },
     });
+
+    // Attach after Swiper initializes modules so this runs immediately after EffectCoverflow's setTranslate
+    swiper.on("setTranslate", refineDesktopCoverflowPositions);
+    refineDesktopCoverflowPositions(swiper);
 
     swiperInstance.current = swiper;
 

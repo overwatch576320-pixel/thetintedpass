@@ -1,0 +1,302 @@
+/* ==========================================================================
+   THE TINTED PASS — HAND-ILLUSTRATED HIMALAYAN EXPEDITION MAP
+   Vintage Parchment, Ink Linework & Vermilion Trail Cartography Layer
+   ========================================================================== */
+
+:root {
+  --font-carto: "Cormorant Garamond", "EB Garamond", Georgia, serif;
+}
+
+/* Override the modern grid/white card styling ONLY on the illustrated parchment card */
+.explore-map-card.explore-map-parchment-card {
+  align-self: center;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 896;
+  max-height: 100%;
+  background-color: #f3ebdc;
+  border: 1px solid rgba(90, 69, 50, 0.35);
+  box-shadow:
+    0 12px 28px rgba(24, 18, 12, 0.16),
+    inset 0 0 28px rgba(173, 145, 104, 0.16);
+  padding: 0;
+}
+
+.explore-mobile-map-canvas.explore-mobile-map-parchment {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1200 / 896;
+  min-height: 270px;
+  max-height: 340px;
+  background: #f3ebdc;
+  border: 1px solid rgba(90, 69, 50, 0.35);
+  box-shadow:
+    0 10px 26px rgba(24, 18, 12, 0.14),
+    inset 0 0 24px rgba(173, 145, 104, 0.14);
+}
+
+.illustrated-map-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-color: #f3ebdc;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.illustrated-map-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: pan-y;
+  transition: opacity 0.2s ease;
+}
+
+.illustrated-map-shell.is-zoomed .illustrated-map-svg {
+  cursor: grab;
+  touch-action: none;
+}
+
+.illustrated-map-shell.is-zoomed .illustrated-map-svg:active {
+  cursor: grabbing;
+}
+
+/* Vintage Vermilion Expedition Seal (Top-Left) */
+.carto-seal-title {
+  font-family: var(--font-carto);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  fill: #faf3e6;
+}
+
+.carto-seal-sub {
+  font-family: var(--font-mono);
+  font-size: 7.4px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  fill: #f6ead6;
+  opacity: 0.92;
+}
+
+/* Compass Rose */
+.carto-compass-letter {
+  font-family: var(--font-carto);
+  font-size: 11px;
+  font-weight: 700;
+  fill: #34261b;
+  letter-spacing: 0.08em;
+}
+
+/* Regional Cartographic Watermarks */
+.carto-region-watermarks text {
+  font-family: var(--font-carto);
+  font-size: 12.5px;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  fill: #4f3d2d;
+  opacity: 0.56;
+  paint-order: stroke;
+  stroke: rgba(243, 235, 220, 0.72);
+  stroke-width: 2.5px;
+}
+
+/* Hand-Drawn Vermilion Route */
+.carto-vermilion-trail {
+  animation: expeditionTrailMarch 36s linear infinite;
+}
+
+@keyframes expeditionTrailMarch {
+  to {
+    stroke-dashoffset: -128;
+  }
+}
+
+.carto-pass-label {
+  font-family: var(--font-carto);
+  font-size: 10.5px;
+  font-style: italic;
+  font-weight: 600;
+  fill: #5a412d;
+  paint-order: stroke;
+  stroke: rgba(243, 235, 220, 0.88);
+  stroke-width: 3px;
+}
+
+/* Destination Station Nodes & Labels */
+.carto-station-node {
+  transition: opacity 0.22s ease;
+  outline: none;
+}
+
+.carto-station-node.is-off-route {
+  opacity: 0.68;
+}
+
+.carto-station-node.is-off-route:hover,
+.carto-station-node.is-off-route.is-selected {
+  opacity: 1;
+}
+
+.carto-station-node:focus-visible circle {
+  stroke: #b23a25;
+  stroke-width: 2px;
+}
+
+.carto-station-label {
+  font-family: var(--font-carto);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  fill: #261b12;
+  paint-order: stroke;
+  stroke: rgba(243, 235, 220, 0.94);
+  stroke-width: 4.5px;
+  stroke-linejoin: round;
+  transition: fill 0.18s ease, font-size 0.18s ease;
+}
+
+.carto-station-label.is-primary-label {
+  font-size: 19px;
+  letter-spacing: 0.16em;
+  fill: #1c130c;
+}
+
+.carto-station-label.is-selected-label {
+  fill: #982b18;
+  font-size: 19.5px;
+}
+
+.carto-station-label.is-muted-label {
+  fill: #64513f;
+}
+
+.carto-station-sublabel {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  fill: #4f3d2d;
+  paint-order: stroke;
+  stroke: rgba(243, 235, 220, 0.94);
+  stroke-width: 3.4px;
+  stroke-linejoin: round;
+}
+
+.carto-station-sublabel.is-selected-sub {
+  fill: #8d2918;
+}
+
+/* Subtle Vintage Ink Zoom / Pan Controls */
+.carto-zoom-controls {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(244, 237, 224, 0.92);
+  border: 1px solid rgba(90, 69, 50, 0.35);
+  border-radius: 6px;
+  padding: 3px;
+  box-shadow: 0 2px 8px rgba(34, 24, 15, 0.12);
+  z-index: 6;
+}
+
+.carto-zoom-btn {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #3a2a1c;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.carto-zoom-btn:hover:not(:disabled) {
+  background: rgba(178, 58, 37, 0.12);
+  color: #982b18;
+}
+
+.carto-zoom-btn.is-active {
+  background: rgba(178, 58, 37, 0.14);
+  border-color: rgba(178, 58, 37, 0.45);
+  color: #982b18;
+}
+
+.carto-zoom-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Discreet Parchment Footnote */
+.carto-parchment-footnote {
+  position: absolute;
+  bottom: 10px;
+  left: 12px;
+  background: rgba(244, 237, 224, 0.88);
+  border: 1px solid rgba(90, 69, 50, 0.25);
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-family: var(--font-carto);
+  font-style: italic;
+  font-size: 11px;
+  color: #4a3929;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Responsive Tablet & Mobile Adjustments */
+@media (max-width: 1023px) {
+  .explore-map-card.explore-map-parchment-card {
+    height: auto;
+    aspect-ratio: 1200 / 896;
+    max-height: 640px;
+  }
+}
+
+@media (max-width: 767px) {
+  .explore-mobile-only,
+  .explore-mobile-map-box,
+  .explore-mobile-routes-strip {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .carto-parchment-footnote {
+    display: none;
+  }
+
+  .carto-zoom-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .carto-station-label {
+    font-size: 18px;
+  }
+
+  .carto-station-label.is-primary-label,
+  .carto-station-label.is-selected-label {
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 374px) {
+  .explore-mobile-map-canvas.explore-mobile-map-parchment {
+    height: 295px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carto-vermilion-trail {
+    animation: none !important;
+  }
+}

@@ -86,8 +86,34 @@
   visibility: hidden !important;
 }
 
+/* Desktop right-column sizing driven dynamically by --slide-width / --slide-height */
+@media (min-width: 1024px) {
+  .coverflow-carousel-container {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .swiper {
+    padding-top: 24px;
+    padding-bottom: 24px;
+    overflow: visible;
+    pointer-events: none;
+  }
+  .swiper-wrapper {
+    pointer-events: none;
+  }
+  .swiper-slide {
+    pointer-events: auto;
+    transform-origin: center center;
+    width: var(--slide-width, 216px) !important;
+    max-width: var(--slide-width, 216px) !important;
+    height: var(--slide-height, 305px) !important;
+    max-height: var(--slide-height, 305px) !important;
+  }
+}
+
 /* Responsive card dimensions matching actual closed sketchbooks (ISO A4 1:1.414) */
-@media (max-width: 1200px) {
+@media (max-width: 1023px) {
   .swiper {
     padding-top: 20px;
     padding-bottom: 20px;

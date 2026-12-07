@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useSiteContent } from "../context/SiteContentContext";
 import SolidPlaceholder from "../components/SolidPlaceholder";
 import HorizontalScrollStrip from "../components/HorizontalScrollStrip";
+import LadakhIllustratedMap from "../components/LadakhIllustratedMap";
 
 // Comprehensive Authentic Stations across Ladakh
 const allStationsData = [
@@ -142,7 +143,7 @@ export default function ExploreLadakh() {
   const [activeMode, setActiveMode] = useState(
     searchParams.get("mode") === "detail" ? "detail" : "overview"
   );
-  
+
   // Mobile specific view tab: "map" | "directory"
   const [mobileViewTab, setMobileViewTab] = useState("map");
   // Progressive disclosure for mobile station detail
@@ -159,7 +160,7 @@ export default function ExploreLadakh() {
     .filter(Boolean);
 
   const [activeStationId, setActiveStationId] = useState(
-    searchParams.get("station") || currentStations[0]?.id || "leh"
+    searchParams.get("station") || currentStations[0]?.id || "sham"
   );
 
   // Guarantee selected station belongs to the current route
@@ -180,10 +181,20 @@ export default function ExploreLadakh() {
   };
 
   const handleStationClick = (stationId) => {
+    if (!currentRoute.stationIds.includes(stationId)) {
+      setActiveRouteId("overview");
+    }
     setActiveStationId(stationId);
     setActiveMode("detail");
     // Ensure mobile station details are accessible
     setShowMobileStationDetails(true);
+  };
+
+  const handleDetailStationClick = (stationId) => {
+    if (!currentRoute.stationIds.includes(stationId)) {
+      setActiveRouteId("overview");
+    }
+    setActiveStationId(stationId);
   };
 
   return (
@@ -210,45 +221,14 @@ export default function ExploreLadakh() {
               </p>
             </div>
 
-            <div className="explore-map-card animate-enter-3">
-              <div className="explore-map-grid-bg">
-                <div className="explore-map-inner-placeholder">
-                  <svg className="explore-map-route-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
-                    <path
-                      d={currentRoute.svgPath}
-                      fill="none"
-                      stroke="rgba(99, 102, 241, 0.45)"
-                      strokeWidth="0.8"
-                      strokeDasharray="2.5 2.5"
-                    />
-                  </svg>
-
-                  <div className="explore-map-header-tag">
-                    <span className="explore-map-canvas-label">
-                      {currentRoute.title.toUpperCase()} · {currentStations.length} STATIONS
-                    </span>
-                    <span className="explore-map-coord-chip">
-                      {currentStation.altitude} · {currentStation.region.toUpperCase()}
-                    </span>
-                  </div>
-
-                  {currentStations.map((st) => (
-                    <button
-                      key={st.id}
-                      type="button"
-                      className={`explore-map-marker ${st.id === currentStation.id ? "active" : ""}`}
-                      style={{ left: `${st.x}%`, top: `${st.y}%` }}
-                      onClick={() => handleStationClick(st.id)}
-                      title={`${st.name} (${st.altitude})`}
-                      aria-label={`Inspect ${st.name}`}
-                    >
-                      <span className="explore-marker-pin-label">{st.name.split(" ")[0]}</span>
-                    </button>
-                  ))}
-
-
-                </div>
-              </div>
+            <div className="explore-map-card explore-map-parchment-card animate-enter-3">
+              <LadakhIllustratedMap
+                activeRouteId={activeRouteId}
+                routeTitle={currentRoute.title}
+                activeRouteStationIds={currentRoute.stationIds}
+                activeStationId={currentStation.id}
+                onSelectStation={handleStationClick}
+              />
             </div>
 
             <div className="explore-overview-right-stack animate-enter-3">
@@ -289,44 +269,14 @@ export default function ExploreLadakh() {
         {/* MODE 2: Station Detail Layout */}
         {activeMode === "detail" && (
           <div className="explore-detail-grid animate-enter-3">
-            <div className="explore-map-card">
-              <div className="explore-map-grid-bg">
-                <div className="explore-map-inner-placeholder">
-                  <svg className="explore-map-route-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
-                    <path
-                      d={currentRoute.svgPath}
-                      fill="none"
-                      stroke="rgba(99, 102, 241, 0.45)"
-                      strokeWidth="0.8"
-                      strokeDasharray="2.5 2.5"
-                    />
-                  </svg>
-
-                  <div className="explore-map-header-tag">
-                    <span className="explore-map-canvas-label">
-                      {currentRoute.title.toUpperCase()} · {currentStations.length} STATIONS
-                    </span>
-                    <span className="explore-map-coord-chip">
-                      {currentStation.altitude} · {currentStation.region.toUpperCase()}
-                    </span>
-                  </div>
-
-                  {currentStations.map((st) => (
-                    <button
-                      key={st.id}
-                      type="button"
-                      className={`explore-map-marker ${st.id === currentStation.id ? "active" : ""}`}
-                      style={{ left: `${st.x}%`, top: `${st.y}%` }}
-                      onClick={() => setActiveStationId(st.id)}
-                      title={`${st.name} (${st.altitude})`}
-                      aria-label={`Select ${st.name}`}
-                    >
-                      <span className="explore-marker-pin-label">{st.name.split(" ")[0]}</span>
-                    </button>
-                  ))}
-
-                </div>
-              </div>
+            <div className="explore-map-card explore-map-parchment-card">
+              <LadakhIllustratedMap
+                activeRouteId={activeRouteId}
+                routeTitle={currentRoute.title}
+                activeRouteStationIds={currentRoute.stationIds}
+                activeStationId={currentStation.id}
+                onSelectStation={handleDetailStationClick}
+              />
             </div>
 
             {/* Center Column: Station Visual & Chronicler Info */}
@@ -493,40 +443,19 @@ export default function ExploreLadakh() {
         {/* TAB 1: Mobile Interactive Map */}
         {mobileViewTab === "map" && (
           <div className="explore-mobile-map-box">
-            <div className="explore-mobile-map-canvas">
-              <svg className="explore-map-route-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
-                <path
-                  d={currentRoute.svgPath}
-                  fill="none"
-                  stroke="rgba(99, 102, 241, 0.55)"
-                  strokeWidth="1.2"
-                  strokeDasharray="3 3"
-                />
-              </svg>
-
-              <div className="explore-mobile-map-tag">
-                <span>{currentRoute.title}</span>
-                <span className="tag-alt">{currentStation.altitude}</span>
-              </div>
-
-              {/* Station Markers with Touch Targets */}
-              {currentStations.map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  className={`explore-mobile-marker ${st.id === currentStation.id ? "active" : ""}`}
-                  style={{ left: `${st.x}%`, top: `${st.y}%` }}
-                  onClick={() => handleStationClick(st.id)}
-                  aria-label={`Select station ${st.name}`}
-                >
-                  <span className="marker-dot" />
-                  <span className="marker-name">{st.name.split(" ")[0]}</span>
-                </button>
-              ))}
+            <div className="explore-mobile-map-canvas explore-mobile-map-parchment">
+              <LadakhIllustratedMap
+                activeRouteId={activeRouteId}
+                routeTitle={currentRoute.title}
+                activeRouteStationIds={currentRoute.stationIds}
+                activeStationId={currentStation.id}
+                onSelectStation={handleStationClick}
+                isMobile={true}
+              />
             </div>
 
             <div className="explore-mobile-hint">
-              Tap any pin above to view station details
+              Drag to pan · Tap any station or zoom to explore the atlas
             </div>
           </div>
         )}
