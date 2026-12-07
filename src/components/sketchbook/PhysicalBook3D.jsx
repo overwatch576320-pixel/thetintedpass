@@ -1,4 +1,5 @@
 import React, { useRef } from "react";
+import { getOptimizedImageUrl } from "../../config/imagekit";
 import "./physical-book-3d.css";
 
 /**
@@ -29,6 +30,9 @@ export function PhysicalBook3D({
   const halfDepth = bookDepth / 2;
   const closedW = dimensions.closedWidth || 280;
   const closedH = dimensions.closedHeight || 396;
+  const coverSrc =
+    getOptimizedImageUrl(book.cover || book.image, closedW, { transform: false }) ||
+    book.fallbackCover;
 
   return (
     <div
@@ -125,10 +129,16 @@ export function PhysicalBook3D({
           {/* Front Exterior Face (Cover Artwork) */}
           <div className="cover-face-exterior">
             <img
-              src={book.image}
+              src={coverSrc}
               alt={book.title || "Sketchbook Cover"}
               className="cover-stock-image"
               draggable={false}
+              onError={(e) => {
+                if (book.fallbackCover && e.currentTarget.dataset.fallbackApplied !== "1") {
+                  e.currentTarget.dataset.fallbackApplied = "1";
+                  e.currentTarget.src = book.fallbackCover;
+                }
+              }}
             />
             {/* Debossed Spine Hinge Groove */}
             <div className="cover-spine-groove" />

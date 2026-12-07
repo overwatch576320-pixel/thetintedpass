@@ -1,10 +1,26 @@
 import * as THREE from "three";
+import { getOptimizedImageUrl, sortBookPages } from "../../config/imagekit";
+
+/**
+ * Draws the subtle archival cotton rag paper grain onto a page canvas.
+ */
+function paintArchivalPaperBase(ctx, pw, ph, dotAlpha = 0.015) {
+  ctx.fillStyle = "#fbf8f0";
+  ctx.fillRect(0, 0, pw, ph);
+
+  ctx.fillStyle = `rgba(0, 0, 0, ${dotAlpha})`;
+  for (let x = 8; x < pw; x += 16) {
+    for (let y = 8; y < ph; y += 16) {
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+}
 
 /**
  * Generates crisp 2x retina CanvasTextures for each page of the physical book:
  * - Page 0: Front Cover Exterior (original brightness artwork + foil titles)
  * - Page 1: Inside Front Cover (Paste-down archival endpaper)
- * - Pages 2..N: Content Folios (fine art artwork + captions + page numbering)
+ * - Pages 2..N: Content Folios (explicitly ordered pages, or clean blank cotton paper when empty)
  * - Page Last-1: Inside Back Cover (Finis endpaper)
  * - Page Last: Back Cover Exterior (archival bookcloth + atelier imprint)
  */
@@ -13,14 +29,15 @@ export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 39
   const w = Math.round(pageWidth * dpr);
   const h = Math.round(pageHeight * dpr);
 
-  const pages = book.pages && book.pages.length > 0 ? [...book.pages] : [];
+  // Follow explicit numeric order (`order` / `pageNumber`) and pad blank sheets for 2-page spreads
+  const pages = sortBookPages(book.pages);
   while (pages.length < 6) {
     const idx = pages.length + 1;
-    pages.push({ id: `p${idx}`, pageNumber: idx, title: `Archival Folio ${idx}`, isBlank: true });
+    pages.push({ id: `blank-${idx}`, order: idx, pageNumber: idx, isBlank: true });
   }
   if (pages.length % 2 !== 0) {
     const idx = pages.length + 1;
-    pages.push({ id: `p${idx}`, pageNumber: idx, title: `Archival Folio ${idx}`, isBlank: true });
+    pages.push({ id: `blank-${idx}`, order: idx, pageNumber: idx, isBlank: true });
   }
 
   const textureList = [];
@@ -43,11 +60,14 @@ export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 39
   }
 
   // 1. Front Cover Exterior (Full brightness, zero artificial darkening)
+  const coverSrc = getOptimizedImageUrl(book.cover || book.image, pageWidth, { transform: false });
+  const fallbackCoverSrc = getOptimizedImageUrl(book.fallbackCover, pageWidth, { transform: false });
   const coverExt = makeTexture((ctx, pw, ph) => {
     ctx.fillStyle = book.coverColor || "#1b3358";
     ctx.fillRect(0, 0, pw, ph);
 
-    if (book.image) {
+    if (coverSrc || fallbackCoverSrc) {
+      let triedFallback = false;
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => {
@@ -63,23 +83,20 @@ export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 39
 
         coverExt.texture.needsUpdate = true;
       };
-      img.src = book.image;
+      img.onerror = () => {
+        if (!triedFallback && fallbackCoverSrc) {
+          triedFallback = true;
+          img.src = fallbackCoverSrc;
+        }
+      };
+      img.src = coverSrc || fallbackCoverSrc;
     }
   });
   textureList.push(coverExt.texture);
 
   // 2. Front Cover Interior (Inside Front Cover Paste-down Endpaper)
   const coverInt = makeTexture((ctx, pw, ph) => {
-    ctx.fillStyle = "#fbf8f0";
-    ctx.fillRect(0, 0, pw, ph);
-
-    // Archival paper grain dots
-    ctx.fillStyle = "rgba(0, 0, 0, 0.02)";
-    for (let x = 8; x < pw; x += 16) {
-      for (let y = 8; y < ph; y += 16) {
-        ctx.fillRect(x, y, 1, 1);
-      }
-    }
+    paintArchivalPaperBase(ctx, pw, ph, 0.02);
 
     // Border
     ctx.strokeStyle = "rgba(0, 0, 0, 0.08)";
@@ -87,68 +104,95 @@ export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 39
     ctx.strokeRect(16, 16, pw - 32, ph - 32);
 
     ctx.fillStyle = "#8c8375";
-    ctx.font = "9px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
-    ctx.letterSpacing = "2px";
-    ctx.fillText("EXPEDITION JOURNAL · PLEIN AIR", 26, 42);
+    ctx.font = pw < 210
+      ? "8px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
+      : "9px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    ctx.textAlign = "left";
+    ctx.letterSpacing = pw < 210 ? "0.6px" : "1.5px";
+    ctx.fillText("EXPEDITION JOURNAL · PLEIN AIR", 26, 42, pw - 52);
+    ctx.letterSpacing = "0px";
 
     ctx.fillStyle = "#1c1815";
-    ctx.font = "bold 18px Georgia, serif";
-    ctx.fillText(book.endpaperTitle || "Ladakh Atelier", 26, 74);
+    const titleFontSize = pw < 210 ? 14 : 16;
+    ctx.font = `bold ${titleFontSize}px Georgia, serif`;
+    const endpaperHeading = book.endpaperTitle || book.title || "The Tinted Pass";
+    const maxTitleWidth = pw - 52;
+    const words = String(endpaperHeading).split(/\s+/);
+    const lines = [];
+    let currentLine = "";
+    for (const word of words) {
+      const candidate = currentLine ? `${currentLine} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxTitleWidth || !currentLine) {
+        currentLine = candidate;
+      } else {
+        lines.push(currentLine);
+        currentLine = word;
+      }
+    }
+    if (currentLine) lines.push(currentLine);
+    lines.forEach((line, i) => {
+      ctx.fillText(line, 26, 72 + i * (titleFontSize + 5));
+    });
 
-    ctx.fillStyle = "#5c5448";
-    ctx.font = "italic 11px Georgia, serif";
-    const sub = book.subtitle || "Mineral Pigment & Graphite Studies in the Trans-Himalayas.";
-    ctx.fillText(sub, 26, 102);
+    if (book.subtitle) {
+      ctx.fillStyle = "#5c5448";
+      ctx.font = "italic 11px Georgia, serif";
+      ctx.fillText(book.subtitle, 26, 72 + lines.length * (titleFontSize + 5) + 10, maxTitleWidth);
+    }
 
     ctx.fillStyle = "#a89f91";
-    ctx.font = "9px monospace";
+    ctx.font = pw < 210 ? "8px monospace" : "9px monospace";
+    ctx.textAlign = "left";
     ctx.fillText("ARCHIVAL COTTON", 26, ph - 28);
-    ctx.fillText("FOLIO NO. 1", pw - 90, ph - 28);
+    ctx.textAlign = "right";
+    ctx.fillText("FOLIO NO. 1", pw - 26, ph - 28);
+    ctx.textAlign = "left";
   });
   textureList.push(coverInt.texture);
 
   // 3. Content Pages
   pages.forEach((p, idx) => {
-    const pageNum = idx + 1;
+    const pageNum = p.order ?? p.pageNumber ?? idx + 1;
+    const rawPageImage = p.imageUrl || p.image;
+    const pageSrc =
+      !p.isBlank && rawPageImage
+        ? getOptimizedImageUrl(rawPageImage, pageWidth, { transform: false })
+        : null;
+    const captionText = p.caption || p.text || p.title || "";
+
     const pageItem = makeTexture((ctx, pw, ph) => {
-      ctx.fillStyle = "#fbf8f0";
-      ctx.fillRect(0, 0, pw, ph);
+      paintArchivalPaperBase(ctx, pw, ph, 0.015);
 
-      // Fine art paper background
-      ctx.fillStyle = "rgba(0, 0, 0, 0.015)";
-      for (let x = 8; x < pw; x += 16) {
-        for (let y = 8; y < ph; y += 16) {
-          ctx.fillRect(x, y, 1, 1);
+      if (!pageSrc) {
+        // Intentional blank archival cotton rag page
+        if (captionText) {
+          ctx.fillStyle = "#a09787";
+          ctx.font = "italic 11px Georgia, serif";
+          ctx.textAlign = "center";
+          ctx.fillText(captionText, pw / 2, ph / 2);
         }
-      }
-
-      if (p.isBlank || !p.image) {
-        // Blank Folio
         ctx.fillStyle = "#a09787";
-        ctx.font = "italic 11px Georgia, serif";
-        ctx.textAlign = "center";
-        ctx.fillText(p.title || "Archival Rag Folio", pw / 2, ph / 2);
         ctx.font = "9px monospace";
         ctx.textAlign = "right";
         ctx.fillText(`§ ${pageNum}`, pw - 24, ph - 24);
       } else {
-        // Image artwork
+        // Real uploaded page artwork
         const img = new Image();
         img.crossOrigin = "anonymous";
         img.onload = () => {
-          ctx.fillStyle = "#fbf8f0";
-          ctx.fillRect(0, 0, pw, ph);
+          paintArchivalPaperBase(ctx, pw, ph, 0.015);
 
           const pad = 14;
           const artH = ph - 54;
           const artW = pw - pad * 2;
           ctx.drawImage(img, pad, pad, artW, artH);
 
-          // Subtle caption bar
-          ctx.fillStyle = "#1c1815";
-          ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
-          ctx.textAlign = "left";
-          ctx.fillText(p.title || `Folio § ${pageNum}`, pad, ph - 16);
+          if (captionText) {
+            ctx.fillStyle = "#1c1815";
+            ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+            ctx.textAlign = "left";
+            ctx.fillText(captionText, pad, ph - 16);
+          }
 
           ctx.fillStyle = "#8c8375";
           ctx.font = "9px monospace";
@@ -157,7 +201,16 @@ export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 39
 
           pageItem.texture.needsUpdate = true;
         };
-        img.src = p.image;
+        img.onerror = () => {
+          // Keep clean blank archival paper on failed image load (no broken icon)
+          paintArchivalPaperBase(ctx, pw, ph, 0.015);
+          ctx.fillStyle = "#a09787";
+          ctx.font = "9px monospace";
+          ctx.textAlign = "right";
+          ctx.fillText(`§ ${pageNum}`, pw - 24, ph - 24);
+          pageItem.texture.needsUpdate = true;
+        };
+        img.src = pageSrc;
       }
     });
     textureList.push(pageItem.texture);

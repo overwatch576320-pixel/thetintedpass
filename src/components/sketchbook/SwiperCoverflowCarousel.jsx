@@ -10,82 +10,15 @@ import {
 } from "./responsive-dimensions";
 import PhysicalBook3D from "./PhysicalBook3D";
 import ReferenceSketchbookReader from "./ReferenceSketchbookReader";
+import { homepageBookSlides } from "../../data/bookCollection";
 import "./swiper-coverflow.css";
 
 /**
  * 1. THE FIVE SELECTED HOMEPAGE CAROUSEL BOOKS
- * Structured as separate, identifiable collections ready for independent content and folios.
- * No titles, labels, or captions are displayed on the website — only the pure hardcover artwork.
+ * Driven cleanly from the centralized `bookCollection` data source (`src/data/bookCollection.js`)
+ * with empty interior page arrays ready for future content.
  */
-export const VISIBLE_BOOKS = [
-  {
-    id: "the-artist-behind-the-pass",
-    title: "The Artist Behind the Pass",
-    image: "/editorial/cover-the-artist-behind-the-pass.jpg",
-    coverColor: "#54524d",
-    edgeColor: "#2d2c28",
-    pages: [
-      { id: "abp-1", pageNumber: 1, title: "The Artist Behind the Pass Study", image: "/editorial/cover-the-artist-behind-the-pass.jpg", isBlank: false },
-      { id: "abp-2", pageNumber: 2, title: "Lapis Lazuli Mineral Wash", image: "/editorial/sketch-placeholder-2.png", isBlank: false },
-      { id: "abp-3", pageNumber: 3, title: "Courtyard Samovar", image: "/editorial/sketch-tea-stall.png", isBlank: false },
-      { id: "abp-4", pageNumber: 4, title: "Monastic Window Herbs", image: "/editorial/sketch-window-plants.png", isBlank: false },
-      { id: "abp-5", pageNumber: 5, title: "Village Dog Sunning", image: "/editorial/sketch-sleeping-dog.png", isBlank: false },
-      { id: "abp-6", pageNumber: 6, title: "Archival Cotton Folio", isBlank: true },
-    ],
-  },
-  {
-    id: "the-living-atlas",
-    title: "The Living Atlas",
-    image: "/editorial/cover-the-living-atlas.jpg",
-    coverColor: "#7a1c14",
-    edgeColor: "#420d09",
-    pages: [
-      { id: "tla-1", pageNumber: 1, title: "The Living Atlas Study", image: "/editorial/cover-the-living-atlas.jpg", isBlank: false },
-      { id: "tla-2", pageNumber: 2, title: "Lapis Mineral Wash", image: "/editorial/sketch-placeholder-2.png", isBlank: false },
-      { id: "tla-3", pageNumber: 3, title: "Living Landscape Folio", isBlank: true },
-    ],
-  },
-  {
-    id: "the-journeys",
-    title: "The Journeys",
-    image: "/editorial/cover-the-journeys.jpg",
-    coverColor: "#142621",
-    edgeColor: "#091411",
-    pages: [
-      { id: "j-1", pageNumber: 1, title: "The Journeys Trailhead", image: "/editorial/cover-the-journeys.jpg", isBlank: false },
-      { id: "j-2", pageNumber: 2, title: "Meltwater Stream Studies", image: "/editorial/oil-clouds.jpg", isBlank: false },
-      { id: "j-3", pageNumber: 3, title: "Sanctuary Tea Stall", image: "/editorial/sketch-tea-stall.png", isBlank: false },
-      { id: "j-4", pageNumber: 4, title: "Valley Trail Bench", image: "/editorial/sketch-park-bench.png", isBlank: false },
-      { id: "j-5", pageNumber: 5, title: "Pure Archival Paper", isBlank: true },
-    ],
-  },
-  {
-    id: "the-artists-fieldwork",
-    title: "The Artist's Fieldwork",
-    image: "/editorial/cover-the-artists-fieldwork.jpg",
-    coverColor: "#1e2c3a",
-    edgeColor: "#0e1720",
-    pages: [
-      { id: "taf-1", pageNumber: 1, title: "The Artist's Fieldwork Study", image: "/editorial/cover-the-artists-fieldwork.jpg", isBlank: false },
-      { id: "taf-2", pageNumber: 2, title: "Obsidian Slate Journal", image: "/editorial/mountain-notes.jpg", isBlank: false },
-      { id: "taf-3", pageNumber: 3, title: "High Pass Ridge Path", image: "/editorial/contour-route.jpg", isBlank: false },
-      { id: "taf-4", pageNumber: 4, title: "Plein Air Trail Marker", image: "/editorial/traveler-trail.png", isBlank: false },
-      { id: "taf-5", pageNumber: 5, title: "Archival Field Folio", isBlank: true },
-    ],
-  },
-  {
-    id: "field-notes-and-stories",
-    title: "Field Notes & Stories",
-    image: "/editorial/cover-field-notes-and-stories.jpg",
-    coverColor: "#261d17",
-    edgeColor: "#140f0b",
-    pages: [
-      { id: "fns-1", pageNumber: 1, title: "Field Notes & Stories Study", image: "/editorial/cover-field-notes-and-stories.jpg", isBlank: false },
-      { id: "fns-2", pageNumber: 2, title: "Raven at Approach", image: "/editorial/sketch-utility-pole.png", isBlank: false },
-      { id: "fns-3", pageNumber: 3, title: "Cotton Paper Folio", isBlank: true },
-    ],
-  },
-];
+export const VISIBLE_BOOKS = homepageBookSlides;
 
 /**
  * 2. PRESERVED ARCHIVAL BOOKS (100% Intact & Recoverable)
@@ -189,6 +122,16 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
 
   const stageSizeRef = useRef({ width: 0, height: 0 });
   const [stageWidthState, setStageWidthState] = useState(0);
+  const ignoreNextBackdropClickRef = useRef(false);
+  const ignoreBackdropTimerRef = useRef(null);
+
+  const clearPendingBackdropIgnore = useCallback(() => {
+    ignoreNextBackdropClickRef.current = false;
+    if (ignoreBackdropTimerRef.current) {
+      clearTimeout(ignoreBackdropTimerRef.current);
+      ignoreBackdropTimerRef.current = null;
+    }
+  }, []);
 
   // Responsive dimensions calculated from actual desktop carousel stage size & viewport
   const [dimensions, setDimensions] = useState(() =>
@@ -265,14 +208,31 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
     });
   }, [dimensions.closedWidth, stageWidthState]);
 
-  const openActiveBook = useCallback(() => {
-    const swiper = swiperInstance.current;
-    if (!swiper) return;
-    const realIdx = swiper.realIndex;
-    const book = slides[realIdx] || slides[0];
-    setReadingBook(book);
-    setIsReading(true);
-  }, [slides]);
+  const openActiveBook = useCallback(
+    (expectTrailingClick = false) => {
+      const swiper = swiperInstance.current;
+      if (!swiper) return;
+      const realIdx = swiper.realIndex;
+      const book = slides[realIdx] || slides[0];
+
+      if (expectTrailingClick) {
+        ignoreNextBackdropClickRef.current = true;
+        if (ignoreBackdropTimerRef.current) {
+          clearTimeout(ignoreBackdropTimerRef.current);
+        }
+        ignoreBackdropTimerRef.current = setTimeout(() => {
+          ignoreNextBackdropClickRef.current = false;
+          ignoreBackdropTimerRef.current = null;
+        }, 450);
+      } else {
+        clearPendingBackdropIgnore();
+      }
+
+      setReadingBook(book);
+      setIsReading(true);
+    },
+    [slides, clearPendingBackdropIgnore]
+  );
 
   // Swiper Coverflow initialization
   useEffect(() => {
@@ -453,7 +413,7 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
           // Swiper native tap detection
           const clicked = s.clickedSlide;
           if (clicked && clicked.classList.contains("swiper-slide-active")) {
-            openActiveBook();
+            openActiveBook(true);
           }
         },
       },
@@ -466,9 +426,10 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
     swiperInstance.current = swiper;
 
     return () => {
+      clearPendingBackdropIgnore();
       swiper.destroy(true, true);
     };
-  }, [openActiveBook]);
+  }, [openActiveBook, clearPendingBackdropIgnore]);
 
   // Lock carousel drag when reading an open book
   useEffect(() => {
@@ -485,8 +446,15 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
   // Fallback direct click handler on active slide
   const handleSlideClick = (e, index) => {
     const slideEl = e.currentTarget;
-    if (slideEl.classList.contains("swiper-slide-active") && !isReading) {
-      openActiveBook();
+    if (!slideEl.classList.contains("swiper-slide-active")) return;
+
+    e.stopPropagation();
+    if (ignoreNextBackdropClickRef.current) {
+      clearPendingBackdropIgnore();
+      return;
+    }
+    if (!isReading) {
+      openActiveBook(false);
     }
   };
 
@@ -503,16 +471,20 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
   }, []);
 
   // Book closing callback
-  const handleClose = useCallback((direction) => {
-    setIsReading(false);
-    setReadingBook(null);
+  const handleClose = useCallback(
+    (direction) => {
+      clearPendingBackdropIgnore();
+      setIsReading(false);
+      setReadingBook(null);
 
-    const container = containerRef.current;
-    if (container) {
-      container.style.setProperty("--reading-blur", "0px");
-      container.style.setProperty("--reading-opacity", "1");
-    }
-  }, []);
+      const container = containerRef.current;
+      if (container) {
+        container.style.setProperty("--reading-blur", "0px");
+        container.style.setProperty("--reading-opacity", "1");
+      }
+    },
+    [clearPendingBackdropIgnore]
+  );
 
   return (
     <div
@@ -523,7 +495,16 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
         "--slide-height": `${dimensions.closedHeight}px`,
       }}
       aria-label="Swiper Coverflow Carousel"
+      onPointerDown={() => {
+        if (isReading && ignoreNextBackdropClickRef.current) {
+          clearPendingBackdropIgnore();
+        }
+      }}
       onClick={(e) => {
+        if (ignoreNextBackdropClickRef.current) {
+          clearPendingBackdropIgnore();
+          return;
+        }
         // Close book if clicking background outside reader during reading mode
         if (isReading && !e.target.closest(".reference-sketchbook-root")) {
           handleClose("backdrop");

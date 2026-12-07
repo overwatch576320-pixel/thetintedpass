@@ -54,40 +54,17 @@
   transition: opacity 0.2s ease;
 }
 
-.illustrated-map-shell.is-zoomed .illustrated-map-svg {
+.illustrated-map-shell:not(.is-mobile).is-zoomed .illustrated-map-svg {
   cursor: grab;
   touch-action: none;
 }
 
-.illustrated-map-shell.is-zoomed .illustrated-map-svg:active {
+.illustrated-map-shell:not(.is-mobile).is-zoomed .illustrated-map-svg:active {
   cursor: grabbing;
 }
 
-/* Vintage Vermilion Expedition Seal (Top-Left) */
-.carto-seal-title {
-  font-family: var(--font-carto);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  fill: #faf3e6;
-}
-
-.carto-seal-sub {
-  font-family: var(--font-mono);
-  font-size: 7.4px;
-  font-weight: 400;
-  letter-spacing: 0.12em;
-  fill: #f6ead6;
-  opacity: 0.92;
-}
-
-/* Compass Rose */
-.carto-compass-letter {
-  font-family: var(--font-carto);
-  font-size: 11px;
-  font-weight: 700;
-  fill: #34261b;
-  letter-spacing: 0.08em;
+.illustrated-map-shell.is-mobile .illustrated-map-svg {
+  touch-action: pan-y;
 }
 
 /* Regional Cartographic Watermarks */
@@ -133,7 +110,7 @@
 }
 
 .carto-station-node.is-off-route {
-  opacity: 0.68;
+  opacity: 0.86;
 }
 
 .carto-station-node.is-off-route:hover,
@@ -146,48 +123,82 @@
   stroke-width: 2px;
 }
 
+.carto-station-dot {
+  transition: opacity 0.24s ease, transform 0.24s ease;
+}
+
+.carto-station-dot.is-hidden {
+  opacity: 0;
+  transform: scale(0.45);
+  pointer-events: none;
+}
+
+.carto-artist-marker-img {
+  transform-origin: 0px 0px;
+  animation: cartoArtistAppear 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cartoArtistAppear {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.carto-station-label-group {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .carto-station-label {
-  font-family: var(--font-carto);
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  fill: #261b12;
-  paint-order: stroke;
-  stroke: rgba(243, 235, 220, 0.94);
-  stroke-width: 4.5px;
+  font-family: "EB Garamond", "Cormorant Garamond", Georgia, serif;
+  font-size: 21.5px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  fill: #241911;
+  paint-order: stroke fill;
+  stroke: rgba(246, 238, 224, 0.92);
+  stroke-width: 4.8px;
   stroke-linejoin: round;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0.6px 1.2px rgba(247, 239, 224, 0.65));
   transition: fill 0.18s ease, font-size 0.18s ease;
 }
 
 .carto-station-label.is-primary-label {
-  font-size: 19px;
-  letter-spacing: 0.16em;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   fill: #1c130c;
 }
 
 .carto-station-label.is-selected-label {
-  fill: #982b18;
-  font-size: 19.5px;
+  fill: #842314;
+  font-size: 24px;
+  font-weight: 700;
 }
 
 .carto-station-label.is-muted-label {
-  fill: #64513f;
+  fill: #3d2e22;
 }
 
 .carto-station-sublabel {
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11.5px;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  fill: #4f3d2d;
-  paint-order: stroke;
-  stroke: rgba(243, 235, 220, 0.94);
-  stroke-width: 3.4px;
+  letter-spacing: 0.04em;
+  fill: #37281c;
+  paint-order: stroke fill;
+  stroke: rgba(246, 238, 224, 0.94);
+  stroke-width: 3.8px;
   stroke-linejoin: round;
 }
 
 .carto-station-sublabel.is-selected-sub {
-  fill: #8d2918;
+  fill: #7a2113;
 }
 
 /* Subtle Vintage Ink Zoom / Pan Controls */
@@ -270,22 +281,22 @@
     max-width: 100%;
   }
 
-  .carto-parchment-footnote {
+  .carto-parchment-footnote,
+  .carto-zoom-controls {
     display: none;
   }
 
-  .carto-zoom-btn {
-    width: 30px;
-    height: 30px;
-  }
-
   .carto-station-label {
-    font-size: 18px;
+    font-size: 23px;
   }
 
   .carto-station-label.is-primary-label,
   .carto-station-label.is-selected-label {
-    font-size: 20px;
+    font-size: 25px;
+  }
+
+  .carto-station-sublabel {
+    font-size: 12px;
   }
 }
 
@@ -296,7 +307,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .carto-vermilion-trail {
+  .carto-vermilion-trail,
+  .carto-artist-marker-img {
     animation: none !important;
+  }
+
+  .carto-station-dot,
+  .carto-station-label-group {
+    transition: none !important;
   }
 }

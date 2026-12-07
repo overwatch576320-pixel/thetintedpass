@@ -3,12 +3,22 @@ import { Plus, Minus, RotateCcw, Crosshair } from "lucide-react";
 import "./ladakh-illustrated-map.css";
 
 /**
- * Natural dimensions of `/editorial/ladakh-expedition-map.jpg` (1200 x 896).
- * All vector routes, markers, labels, and compass elements share this exact
- * coordinate system so nothing drifts across desktop, tablet, or mobile.
+ * Natural dimensions of the hand-drawn Ladakh expedition painting
+ * `./editorial/himalayan_landscape_painting_v2_1796665678063.jpg` (1200 x 896),
+ * sharing the exact 1200 x 896 geographical coordinate frame of the preserved
+ * `/editorial/ladakh-expedition-map.jpg` reference map so vector routes, markers,
+ * labels, and compass elements remain accurately aligned across all viewports.
  */
 const MAP_W = 1200;
 const MAP_H = 896;
+
+// Uncropped custom artist illustration (1024x764 RGBA PNG, transparent background)
+// Anchored at the bottom-center of the artist's feet (pixel 546, 650) so the figure stands on the map coordinate.
+const ARTIST_MARKER_SRC = "./editorial/artist-easel-marker.png";
+const ARTIST_NATURAL_W = 1024;
+const ARTIST_NATURAL_H = 764;
+const ARTIST_FEET_X_RATIO = 546 / ARTIST_NATURAL_W;
+const ARTIST_FEET_Y_RATIO = 650 / ARTIST_NATURAL_H;
 
 export const ILLUSTRATED_STATIONS = [
   {
@@ -157,6 +167,102 @@ function getStationFocusBox(stationId, zoomLevel = 1.95) {
   return clampViewBox(st.x - vw / 2, st.y - vh / 2, vw, vh);
 }
 
+// Tasteful local label offsets when a destination displays the enlarged artist illustration
+const SELECTED_LABEL_OFFSETS = {
+  sham: { dx: -44, dy: -36 },
+  leh: { dx: 60, dy: 12 },
+  nubra: { dx: 58, dy: -24 },
+  pangong: { dx: 22, dy: 46 },
+  nyoma: { dx: -44, dy: -12 },
+  hanle: { dx: -42, dy: -44 },
+  tsomoriri: { dx: 58, dy: -10 }
+};
+
+function resolveStationLabelLayout(st, isSelected, artistWidth, artistHeight) {
+  const offset = isSelected && SELECTED_LABEL_OFFSETS[st.id]
+    ? SELECTED_LABEL_OFFSETS[st.id]
+    : { dx: st.labelDx, dy: st.labelDy };
+
+  let x = st.x + offset.dx;
+  let y = st.y + offset.dy;
+
+  const estWidth = Math.max(st.label.length * 16, st.sublabel.length * 7.6);
+  const labelTop = y - 22;
+  const labelBottom = y + 20;
+
+  // Collision guard against the upright artist illustration when selected
+  if (isSelected) {
+    const artistLeft = st.x - artistWidth * (ARTIST_FEET_X_RATIO - 379 / ARTIST_NATURAL_W);
+    const artistRight = st.x + artistWidth * (820 / ARTIST_NATURAL_W - ARTIST_FEET_X_RATIO);
+    const artistTop = st.y - artistHeight * (ARTIST_FEET_Y_RATIO - 60 / ARTIST_NATURAL_H);
+    const artistBottom = st.y;
+    const padX = 10;
+    const padY = 4;
+
+    const textLeft = st.anchor === "end" ? x - estWidth : x;
+    const textRight = st.anchor === "end" ? x : x + estWidth;
+    const overlapsY = labelBottom >= artistTop - padY && labelTop <= artistBottom + padY;
+    const overlapsX = textRight >= artistLeft - padX && textLeft <= artistRight + padX;
+
+    if (overlapsX && overlapsY) {
+      x = st.anchor === "end" ? Math.min(x, artistLeft - padX) : Math.max(x, artistRight + padX);
+    }
+  }
+
+  // Clamp strictly within visible parchment frame margins
+  const marginX = 34;
+  if (st.anchor === "end") {
+    x = Math.max(marginX + estWidth, Math.min(MAP_W - marginX, x));
+  } else {
+    x = Math.max(marginX, Math.min(MAP_W - marginX - estWidth, x));
+  }
+  y = Math.max(46, Math.min(MAP_H - 42, y));
+
+  const leaderX = isSelected ? (st.anchor === "end" ? x + 5 : x - 5) : st.leaderTo.x;
+  const leaderY = isSelected ? y + 4 : st.leaderTo.y;
+
+  return { x, y, leaderX, leaderY };
+}
+
+const MOBILE_MIN_ZOOM = 1;
+const MOBILE_MAX_ZOOM = 2.8;
+const DOUBLE_TAP_WINDOW_MS = 310;
+const DOUBLE_TAP_MAX_DIST_PX = 40;
+const SINGLE_TAP_DELAY_MS = 230;
+const TAP_MOVE_THRESHOLD_PX = 10;
+
+function getTouchPairMetrics(t0, t1) {
+  return {
+    midX: (t0.clientX + t1.clientX) / 2,
+    midY: (t0.clientY + t1.clientY) / 2,
+    dist: Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY)
+  };
+}
+
+function clientToSvgRel(clientX, clientY, svgEl, vbW, vbH) {
+  const rect = svgEl.getBoundingClientRect();
+  if (!rect.width || !rect.height) return { relX: 0.5, relY: 0.5 };
+  const svgAspect = vbW / vbH;
+  const boxAspect = rect.width / rect.height;
+  let contentW = rect.width;
+  let contentH = rect.height;
+  let offsetX = 0;
+  let offsetY = 0;
+
+  if (boxAspect > svgAspect) {
+    contentW = rect.height * svgAspect;
+    offsetX = (rect.width - contentW) / 2;
+  } else if (boxAspect < svgAspect) {
+    contentH = rect.width / svgAspect;
+    offsetY = (rect.height - contentH) / 2;
+  }
+
+  return {
+    relX: (clientX - rect.left - offsetX) / contentW,
+    relY: (clientY - rect.top - offsetY) / contentH
+  };
+}
+
 export default function LadakhIllustratedMap({
   activeRouteId = "overview",
   routeTitle = "All Destination Overview",
@@ -174,6 +280,27 @@ export default function LadakhIllustratedMap({
   );
 
   const svgRef = useRef(null);
+  const zoomRef = useRef(zoom);
+  const viewBoxRef = useRef(viewBox);
+  const animFrameRef = useRef(null);
+  const pendingTapRef = useRef(null);
+  const lastTapRef = useRef(null);
+  const doubleTapReturnRef = useRef(null);
+  const suppressClickUntilRef = useRef(0);
+  const onSelectStationRef = useRef(onSelectStation);
+  const activeStationIdRef = useRef(activeStationId);
+  const touchStateRef = useRef({
+    mode: "idle",
+    startX: 0,
+    startY: 0,
+    moved: false,
+    hadMultiTouch: false,
+    targetStationId: null,
+    prevMidX: 0,
+    prevMidY: 0,
+    prevDist: 0,
+    pinchStartZoom: 1
+  });
   const dragStateRef = useRef({
     active: false,
     moved: false,
@@ -183,57 +310,346 @@ export default function LadakhIllustratedMap({
     startBoxY: 0
   });
 
+  useEffect(() => {
+    onSelectStationRef.current = onSelectStation;
+  }, [onSelectStation]);
+
+  useEffect(() => {
+    activeStationIdRef.current = activeStationId;
+  }, [activeStationId]);
+
+  const cancelZoomAnim = () => {
+    if (animFrameRef.current !== null) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+  };
+
+  const commitView = (nextZoom, nextBox) => {
+    const roundedZoom = Number(nextZoom.toFixed(3));
+    zoomRef.current = roundedZoom;
+    viewBoxRef.current = nextBox;
+    setZoom(roundedZoom);
+    setViewBox(nextBox);
+  };
+
+  const animateViewTo = (targetZoom, targetBox, durationMs = 240) => {
+    cancelZoomAnim();
+    const startZoom = zoomRef.current;
+    const startBox = viewBoxRef.current;
+    const startTime = performance.now();
+
+    const step = (now) => {
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed / durationMs);
+      const ease = 1 - Math.pow(1 - t, 3);
+      const curZoom = startZoom + (targetZoom - startZoom) * ease;
+      const curBox = clampViewBox(
+        startBox.x + (targetBox.x - startBox.x) * ease,
+        startBox.y + (targetBox.y - startBox.y) * ease,
+        startBox.w + (targetBox.w - startBox.w) * ease,
+        startBox.h + (targetBox.h - startBox.h) * ease
+      );
+      commitView(curZoom, curBox);
+      if (t < 1) {
+        animFrameRef.current = requestAnimationFrame(step);
+      } else {
+        animFrameRef.current = null;
+        commitView(targetZoom, targetBox);
+      }
+    };
+
+    animFrameRef.current = requestAnimationFrame(step);
+  };
+
   const activeStation = useMemo(
     () => ILLUSTRATED_STATIONS.find((s) => s.id === activeStationId) || ILLUSTRATED_STATIONS[0],
     [activeStationId]
   );
 
+  const artistMarkerHeight = isMobile ? 126 : 130;
+  const artistMarkerWidth = artistMarkerHeight * (ARTIST_NATURAL_W / ARTIST_NATURAL_H);
+
   // Keep mobile view gently centered when activeStationId changes while zoomed
   useEffect(() => {
-    if (zoom > 1.05 && isMobile) {
-      setViewBox(getStationFocusBox(activeStationId, zoom));
+    if (isMobile && zoomRef.current > 1.05) {
+      animateViewTo(zoomRef.current, getStationFocusBox(activeStationId, zoomRef.current), 240);
     }
   }, [activeStationId, isMobile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reset zoom cleanly if switching between mobile/desktop breakpoints
   useEffect(() => {
+    cancelZoomAnim();
+    doubleTapReturnRef.current = null;
     if (isMobile) {
-      setZoom(1.5);
-      setViewBox(getStationFocusBox(activeStationId, 1.5));
+      commitView(1.5, getStationFocusBox(activeStationIdRef.current, 1.5));
     } else {
-      setZoom(1);
-      setViewBox({ x: 0, y: 0, w: MAP_W, h: MAP_H });
+      commitView(1, { x: 0, y: 0, w: MAP_W, h: MAP_H });
     }
   }, [isMobile]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Mobile native touch gesture engine (non-passive so 2-finger pinch & pan never scroll/zoom the host page)
+  useEffect(() => {
+    if (!isMobile || !svgRef.current) return undefined;
+    const svgEl = svgRef.current;
+
+    const clearPendingTap = () => {
+      if (pendingTapRef.current !== null) {
+        clearTimeout(pendingTapRef.current);
+        pendingTapRef.current = null;
+      }
+    };
+
+    const getStationIdFromTarget = (target) => {
+      const node = target?.closest?.("[data-station-node='true']");
+      return node ? node.getAttribute("data-station-id") : null;
+    };
+
+    const handleTouchStart = (e) => {
+      cancelZoomAnim();
+      dragStateRef.current.active = false;
+      const g = touchStateRef.current;
+
+      if (e.touches.length >= 2) {
+        if (e.cancelable) e.preventDefault();
+        clearPendingTap();
+        lastTapRef.current = null;
+        suppressClickUntilRef.current = performance.now() + 550;
+
+        const { midX, midY, dist } = getTouchPairMetrics(e.touches[0], e.touches[1]);
+        g.mode = "pinch-pan";
+        g.hadMultiTouch = true;
+        g.moved = true;
+        g.prevMidX = midX;
+        g.prevMidY = midY;
+        g.prevDist = dist;
+        g.pinchStartZoom = zoomRef.current;
+        return;
+      }
+
+      if (e.touches.length === 1) {
+        const t = e.touches[0];
+        const stationId = getStationIdFromTarget(e.target);
+
+        // If a second tap arrives cleanly near the first tap, disarm single-tap selection immediately
+        const prev = lastTapRef.current;
+        const isSecondTapCandidate =
+          prev &&
+          performance.now() - prev.time <= DOUBLE_TAP_WINDOW_MS &&
+          Math.hypot(t.clientX - prev.x, t.clientY - prev.y) <= DOUBLE_TAP_MAX_DIST_PX;
+
+        if (isSecondTapCandidate) {
+          clearPendingTap();
+          suppressClickUntilRef.current = performance.now() + 550;
+        }
+
+        g.mode = "tap-candidate";
+        g.startX = t.clientX;
+        g.startY = t.clientY;
+        g.moved = false;
+        g.hadMultiTouch = false;
+        g.targetStationId = stationId;
+      }
+    };
+
+    const handleTouchMove = (e) => {
+      const g = touchStateRef.current;
+
+      if (e.touches.length >= 2) {
+        if (e.cancelable) e.preventDefault();
+        clearPendingTap();
+        lastTapRef.current = null;
+        suppressClickUntilRef.current = performance.now() + 550;
+
+        const { midX, midY, dist } = getTouchPairMetrics(e.touches[0], e.touches[1]);
+        if (g.mode !== "pinch-pan") {
+          g.mode = "pinch-pan";
+          g.hadMultiTouch = true;
+          g.moved = true;
+          g.prevMidX = midX;
+          g.prevMidY = midY;
+          g.prevDist = dist;
+          g.pinchStartZoom = zoomRef.current;
+          return;
+        }
+
+        const vb = viewBoxRef.current;
+        const curZoom = zoomRef.current;
+        const scaleFactor = g.prevDist > 12 ? dist / g.prevDist : 1;
+        const nextZoom = Math.min(MOBILE_MAX_ZOOM, Math.max(MOBILE_MIN_ZOOM, curZoom * scaleFactor));
+        const nextW = MAP_W / nextZoom;
+        const nextH = MAP_H / nextZoom;
+
+        const prevRel = clientToSvgRel(g.prevMidX, g.prevMidY, svgEl, vb.w, vb.h);
+        const anchorSvgX = vb.x + prevRel.relX * vb.w;
+        const anchorSvgY = vb.y + prevRel.relY * vb.h;
+        const curRel = clientToSvgRel(midX, midY, svgEl, nextW, nextH);
+
+        const nextBox = clampViewBox(
+          anchorSvgX - curRel.relX * nextW,
+          anchorSvgY - curRel.relY * nextH,
+          nextW,
+          nextH
+        );
+
+        commitView(nextZoom, nextBox);
+        if (Math.abs(nextZoom - g.pinchStartZoom) > 0.08) {
+          doubleTapReturnRef.current = null;
+        }
+
+        g.prevMidX = midX;
+        g.prevMidY = midY;
+        g.prevDist = dist;
+        return;
+      }
+
+      if (e.touches.length === 1 && g.mode === "tap-candidate") {
+        const t = e.touches[0];
+        if (Math.hypot(t.clientX - g.startX, t.clientY - g.startY) > TAP_MOVE_THRESHOLD_PX) {
+          g.moved = true;
+          clearPendingTap();
+          lastTapRef.current = null;
+          suppressClickUntilRef.current = performance.now() + 500;
+        }
+      }
+    };
+
+    const handleTouchEnd = (e) => {
+      const g = touchStateRef.current;
+
+      // One finger lifted while the other remains down after a pinch/pan
+      if (e.touches.length > 0) {
+        if (g.hadMultiTouch || g.mode === "pinch-pan") {
+          suppressClickUntilRef.current = performance.now() + 550;
+          g.mode = "post-pinch-cooldown";
+        }
+        return;
+      }
+
+      // All fingers lifted
+      if (g.hadMultiTouch || g.mode === "pinch-pan" || g.mode === "post-pinch-cooldown") {
+        suppressClickUntilRef.current = performance.now() + 550;
+        if (zoomRef.current <= 1.02) {
+          animateViewTo(1, { x: 0, y: 0, w: MAP_W, h: MAP_H }, 140);
+        }
+        g.mode = "idle";
+        g.hadMultiTouch = false;
+        return;
+      }
+
+      if (g.mode === "tap-candidate" && !g.moved) {
+        if (e.cancelable) e.preventDefault();
+        suppressClickUntilRef.current = performance.now() + 500;
+
+        const now = performance.now();
+        const prev = lastTapRef.current;
+        const isDoubleTap =
+          prev &&
+          now - prev.time <= DOUBLE_TAP_WINDOW_MS &&
+          Math.hypot(g.startX - prev.x, g.startY - prev.y) <= DOUBLE_TAP_MAX_DIST_PX;
+
+        if (isDoubleTap) {
+          clearPendingTap();
+          lastTapRef.current = null;
+
+          const curZoom = zoomRef.current;
+          const curBox = viewBoxRef.current;
+
+          if (doubleTapReturnRef.current || curZoom >= 1.9) {
+            const ret = doubleTapReturnRef.current;
+            doubleTapReturnRef.current = null;
+            if (ret) {
+              animateViewTo(ret.zoom, ret.viewBox, 240);
+            } else {
+              animateViewTo(1, { x: 0, y: 0, w: MAP_W, h: MAP_H }, 240);
+            }
+          } else {
+            doubleTapReturnRef.current = { zoom: curZoom, viewBox: curBox };
+            const targetZoom = curZoom < 1.25 ? 1.95 : 2.35;
+            const nextW = MAP_W / targetZoom;
+            const nextH = MAP_H / targetZoom;
+            const rel = clientToSvgRel(g.startX, g.startY, svgEl, curBox.w, curBox.h);
+            const focusSvgX = curBox.x + rel.relX * curBox.w;
+            const focusSvgY = curBox.y + rel.relY * curBox.h;
+            const nextBox = clampViewBox(
+              focusSvgX - rel.relX * nextW,
+              focusSvgY - rel.relY * nextH,
+              nextW,
+              nextH
+            );
+            animateViewTo(targetZoom, nextBox, 240);
+          }
+          g.mode = "idle";
+          return;
+        }
+
+        // First tap: record for double-tap detection and schedule single-tap station selection if a station was tapped
+        lastTapRef.current = { time: now, x: g.startX, y: g.startY };
+        const tappedStationId = g.targetStationId;
+        clearPendingTap();
+        if (tappedStationId) {
+          pendingTapRef.current = setTimeout(() => {
+            pendingTapRef.current = null;
+            onSelectStationRef.current?.(tappedStationId);
+          }, SINGLE_TAP_DELAY_MS);
+        }
+      }
+
+      g.mode = "idle";
+    };
+
+    const handleTouchCancel = () => {
+      clearPendingTap();
+      touchStateRef.current.mode = "idle";
+      touchStateRef.current.hadMultiTouch = false;
+      suppressClickUntilRef.current = performance.now() + 400;
+    };
+
+    svgEl.addEventListener("touchstart", handleTouchStart, { passive: false });
+    svgEl.addEventListener("touchmove", handleTouchMove, { passive: false });
+    svgEl.addEventListener("touchend", handleTouchEnd, { passive: false });
+    svgEl.addEventListener("touchcancel", handleTouchCancel, { passive: false });
+
+    return () => {
+      clearPendingTap();
+      cancelZoomAnim();
+      svgEl.removeEventListener("touchstart", handleTouchStart);
+      svgEl.removeEventListener("touchmove", handleTouchMove);
+      svgEl.removeEventListener("touchend", handleTouchEnd);
+      svgEl.removeEventListener("touchcancel", handleTouchCancel);
+    };
+  }, [isMobile]);
+
   const handleZoomChange = (nextZoom, centerStationId = activeStationId) => {
+    cancelZoomAnim();
     const clampedZoom = Math.min(2.6, Math.max(1, Number(nextZoom.toFixed(2))));
-    setZoom(clampedZoom);
     if (clampedZoom <= 1.01) {
-      setViewBox({ x: 0, y: 0, w: MAP_W, h: MAP_H });
+      commitView(1, { x: 0, y: 0, w: MAP_W, h: MAP_H });
       return;
     }
     const target = ILLUSTRATED_STATIONS.find((s) => s.id === centerStationId);
-    const centerX = target ? target.x : viewBox.x + viewBox.w / 2;
-    const centerY = target ? target.y : viewBox.y + viewBox.h / 2;
+    const curBox = viewBoxRef.current;
+    const centerX = target ? target.x : curBox.x + curBox.w / 2;
+    const centerY = target ? target.y : curBox.y + curBox.h / 2;
     const vw = MAP_W / clampedZoom;
     const vh = MAP_H / clampedZoom;
-    setViewBox(clampViewBox(centerX - vw / 2, centerY - vh / 2, vw, vh));
+    commitView(clampedZoom, clampViewBox(centerX - vw / 2, centerY - vh / 2, vw, vh));
   };
 
   const handleResetView = () => {
-    setZoom(1);
-    setViewBox({ x: 0, y: 0, w: MAP_W, h: MAP_H });
+    cancelZoomAnim();
+    commitView(1, { x: 0, y: 0, w: MAP_W, h: MAP_H });
   };
 
   const handleFocusActive = () => {
+    cancelZoomAnim();
     const targetZoom = 1.85;
-    setZoom(targetZoom);
-    setViewBox(getStationFocusBox(activeStationId, targetZoom));
+    commitView(targetZoom, getStationFocusBox(activeStationId, targetZoom));
   };
 
-  // Pointer drag panning when zoomed in
+  // Pointer drag panning when zoomed in (desktop/mouse; touch gestures handled above)
   const handlePointerDown = (e) => {
+    if (isMobile && e.pointerType === "touch") return;
     if (zoom <= 1.02 || !svgRef.current) return;
     if (e.target.closest("[data-station-node='true']")) return;
     dragStateRef.current = {
@@ -241,8 +657,8 @@ export default function LadakhIllustratedMap({
       moved: false,
       startClientX: e.clientX,
       startClientY: e.clientY,
-      startBoxX: viewBox.x,
-      startBoxY: viewBox.y
+      startBoxX: viewBoxRef.current.x,
+      startBoxY: viewBoxRef.current.y
     };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -252,6 +668,7 @@ export default function LadakhIllustratedMap({
   };
 
   const handlePointerMove = (e) => {
+    if (isMobile && e.pointerType === "touch") return;
     const drag = dragStateRef.current;
     if (!drag.active || !svgRef.current) return;
     const rect = svgRef.current.getBoundingClientRect();
@@ -263,16 +680,17 @@ export default function LadakhIllustratedMap({
       drag.moved = true;
     }
 
-    const scaleX = viewBox.w / rect.width;
-    const scaleY = viewBox.h / rect.height;
-    setViewBox((prev) =>
-      clampViewBox(
-        drag.startBoxX - dxPx * scaleX,
-        drag.startBoxY - dyPx * scaleY,
-        prev.w,
-        prev.h
-      )
+    const curBox = viewBoxRef.current;
+    const scaleX = curBox.w / rect.width;
+    const scaleY = curBox.h / rect.height;
+    const nextBox = clampViewBox(
+      drag.startBoxX - dxPx * scaleX,
+      drag.startBoxY - dyPx * scaleY,
+      curBox.w,
+      curBox.h
     );
+    viewBoxRef.current = nextBox;
+    setViewBox(nextBox);
   };
 
   const handlePointerUp = () => {
@@ -280,6 +698,9 @@ export default function LadakhIllustratedMap({
   };
 
   const handleStationActivate = (stationId) => {
+    if (performance.now() < suppressClickUntilRef.current) {
+      return;
+    }
     if (dragStateRef.current.moved) {
       dragStateRef.current.moved = false;
       return;
@@ -335,14 +756,14 @@ export default function LadakhIllustratedMap({
           </radialGradient>
         </defs>
 
-        {/* LAYER 1: Continuous Hand-Illustrated Ladakh Landscape Artwork */}
+        {/* LAYER 1: Continuous Hand-Drawn Ladakh Watercolor Painting */}
         <image
-          href="./editorial/ladakh-expedition-map.jpg"
+          href="./editorial/himalayan_landscape_painting_v2_1796665678063.jpg"
           x="0"
           y="0"
           width={MAP_W}
           height={MAP_H}
-          preserveAspectRatio="none"
+          preserveAspectRatio="xMidYMid meet"
         />
 
         {/* Soft antique parchment edge patina */}
@@ -376,70 +797,6 @@ export default function LadakhIllustratedMap({
             strokeWidth="0.55"
             strokeDasharray="6 3"
           />
-        </g>
-
-        {/* Subtle vintage expedition title seal (top-left, open parchment sky) */}
-        <g transform="translate(36, 36)" pointerEvents="none">
-          <rect
-            x="0"
-            y="0"
-            width="216"
-            height="42"
-            rx="2"
-            fill="#b23a25"
-            fillOpacity="0.9"
-            filter="url(#expeditionInkWobble)"
-          />
-          <rect
-            x="3"
-            y="3"
-            width="210"
-            height="36"
-            rx="1"
-            fill="none"
-            stroke="#f5ecdc"
-            strokeWidth="0.7"
-            strokeOpacity="0.75"
-          />
-          <text
-            x="108"
-            y="18"
-            textAnchor="middle"
-            className="carto-seal-title"
-          >
-            THE TINTED PASS · LADAKH
-          </text>
-          <text
-            x="108"
-            y="31"
-            textAnchor="middle"
-            className="carto-seal-sub"
-          >
-            {routeTitle.toUpperCase()}
-          </text>
-        </g>
-
-        {/* Hand-drawn vintage compass rose (top-right, open parchment sky) */}
-        <g transform="translate(1130, 78)" pointerEvents="none" opacity="0.82">
-          <circle
-            cx="0"
-            cy="0"
-            r="24"
-            fill="none"
-            stroke="#4a3b2c"
-            strokeWidth="0.85"
-            filter="url(#expeditionInkWobble)"
-          />
-          <circle cx="0" cy="0" r="19" fill="none" stroke="#4a3b2c" strokeWidth="0.45" strokeDasharray="2 2" />
-          {/* Cardinal lines */}
-          <line x1="0" y1="-29" x2="0" y2="29" stroke="#4a3b2c" strokeWidth="0.9" />
-          <line x1="-29" y1="0" x2="29" y2="0" stroke="#4a3b2c" strokeWidth="0.9" />
-          {/* North pointer in vermilion red */}
-          <polygon points="0,-24 -4.5,-4 0,-8 4.5,-4" fill="#b23a25" />
-          <polygon points="0,24 -3.5,4 0,7 3.5,4" fill="#4a3b2c" fillOpacity="0.7" />
-          <text x="0" y="-32" textAnchor="middle" className="carto-compass-letter">
-            N
-          </text>
         </g>
 
         {/* Delicate geographical region annotations integrated into open areas */}
@@ -516,13 +873,18 @@ export default function LadakhIllustratedMap({
             const isSelected = activeStationId === st.id;
             const isHovered = hoveredId === st.id;
             const isOnRoute = activeRouteStationIds.includes(st.id);
-            const labelX = st.x + st.labelDx;
-            const labelY = st.y + st.labelDy;
+            const {
+              x: labelX,
+              y: labelY,
+              leaderX,
+              leaderY
+            } = resolveStationLabelLayout(st, isSelected, artistMarkerWidth, artistMarkerHeight);
 
             return (
               <g
                 key={st.id}
                 data-station-node="true"
+                data-station-id={st.id}
                 role="button"
                 tabIndex={0}
                 aria-label={`Inspect ${st.label} (${st.sublabel})`}
@@ -554,36 +916,12 @@ export default function LadakhIllustratedMap({
                 <line
                   x1={st.x}
                   y1={st.y}
-                  x2={st.leaderTo.x}
-                  y2={st.leaderTo.y}
+                  x2={leaderX}
+                  y2={leaderY}
                   stroke={isSelected ? "#b23a25" : "#4a3b2c"}
-                  strokeWidth={isSelected ? "1.05" : "0.75"}
-                  strokeOpacity={isOnRoute ? 0.65 : 0.35}
+                  strokeWidth={isSelected ? "0.95" : "0.75"}
+                  strokeOpacity={isSelected ? 0.52 : isOnRoute ? 0.65 : 0.42}
                 />
-
-                {/* Selected state: hand-drawn double cartographic ring (no modern glow) */}
-                {isSelected && (
-                  <g className="carto-selection-ring" filter="url(#expeditionInkWobble)">
-                    <circle
-                      cx={st.x}
-                      cy={st.y}
-                      r={st.isPrimary ? 21 : 18}
-                      fill="none"
-                      stroke="#b23a25"
-                      strokeWidth="1.4"
-                      strokeDasharray="4 3"
-                    />
-                    <circle
-                      cx={st.x}
-                      cy={st.y}
-                      r={st.isPrimary ? 15.5 : 13}
-                      fill="#f5ecdc"
-                      fillOpacity="0.45"
-                      stroke="#34261b"
-                      strokeWidth="0.9"
-                    />
-                  </g>
-                )}
 
                 {/* Hover feedback ring */}
                 {!isSelected && isHovered && (
@@ -599,8 +937,8 @@ export default function LadakhIllustratedMap({
                   />
                 )}
 
-                {/* Primary destination (ALCHI) distinguished cartographic emblem */}
-                {st.isPrimary && (
+                {/* Primary destination (ALCHI) distinguished cartographic emblem when unselected */}
+                {!isSelected && st.isPrimary && (
                   <g opacity={isOnRoute ? 0.92 : 0.55} filter="url(#expeditionInkWobble)">
                     <circle
                       cx={st.x}
@@ -617,89 +955,121 @@ export default function LadakhIllustratedMap({
                   </g>
                 )}
 
-                {/* Standard hand-drawn cartographic circle + vermilion location dot */}
-                <circle
-                  cx={st.x}
-                  cy={st.y}
-                  r={st.isPrimary ? 8.2 : isSelected ? 7.6 : 6.4}
-                  fill="#f5ecdc"
-                  fillOpacity="0.92"
-                  stroke={isSelected ? "#b23a25" : isOnRoute ? "#2e2218" : "#6f5d4b"}
-                  strokeWidth={st.isPrimary || isSelected ? "1.55" : "1.2"}
-                  filter="url(#expeditionInkWobble)"
-                />
-                <circle
-                  cx={st.x}
-                  cy={st.y}
-                  r={st.isPrimary ? 4.4 : isSelected ? 4.2 : 3.2}
-                  fill={isOnRoute || isSelected ? "#b23a25" : "#7e6b58"}
-                />
-
-                {/* Vintage Serif Station Label */}
-                <text
-                  x={labelX}
-                  y={labelY}
-                  textAnchor={st.anchor}
-                  className={[
-                    "carto-station-label",
-                    st.isPrimary ? "is-primary-label" : "",
-                    isSelected ? "is-selected-label" : "",
-                    !isOnRoute ? "is-muted-label" : ""
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
+                {/* Understated terracotta-colored dot for unselected destinations; smoothly yields when selected */}
+                <g
+                  className={`carto-station-dot ${isSelected ? "is-hidden" : ""}`}
+                  style={{ transformOrigin: `${st.x}px ${st.y}px` }}
                 >
-                  {st.label}
-                </text>
+                  <circle
+                    cx={st.x}
+                    cy={st.y}
+                    r={st.isPrimary ? 8.2 : 6.4}
+                    fill="#f5ecdc"
+                    fillOpacity="0.92"
+                    stroke={isOnRoute ? "#2e2218" : "#6f5d4b"}
+                    strokeWidth={st.isPrimary ? "1.55" : "1.2"}
+                    filter="url(#expeditionInkWobble)"
+                  />
+                  <circle
+                    cx={st.x}
+                    cy={st.y}
+                    r={st.isPrimary ? 4.4 : 3.2}
+                    fill={isOnRoute ? "#b23a25" : "#7e6b58"}
+                  />
+                </g>
 
-                {/* Subtle elevation & sublabel when selected, primary, or hovered */}
-                {(isSelected || isHovered || st.isPrimary) && (
-                  <text
-                    x={labelX}
-                    y={labelY + 14}
-                    textAnchor={st.anchor}
-                    className={`carto-station-sublabel ${isSelected ? "is-selected-sub" : ""}`}
+                {/* Selected destination: uncropped custom artist illustration standing on exact coordinates */}
+                {isSelected && (
+                  <g
+                    className="carto-artist-marker"
+                    data-artist-marker="true"
+                    data-station-id={st.id}
+                    transform={`translate(${st.x}, ${st.y})`}
                   >
-                    {st.sublabel}
-                  </text>
+                    <image
+                      className="carto-artist-marker-img"
+                      href={ARTIST_MARKER_SRC}
+                      x={-artistMarkerWidth * ARTIST_FEET_X_RATIO}
+                      y={-artistMarkerHeight * ARTIST_FEET_Y_RATIO}
+                      width={artistMarkerWidth}
+                      height={artistMarkerHeight}
+                      preserveAspectRatio="xMidYMid meet"
+                    />
+                  </g>
                 )}
+
+                {/* Vintage Serif Station Label + Elevation Sublabel (glides smoothly clear of artist marker) */}
+                <g
+                  className="carto-station-label-group"
+                  style={{ transform: `translate(${labelX}px, ${labelY}px)` }}
+                >
+                  <text
+                    x={0}
+                    y={0}
+                    textAnchor={st.anchor}
+                    className={[
+                      "carto-station-label",
+                      st.isPrimary ? "is-primary-label" : "",
+                      isSelected ? "is-selected-label" : "",
+                      !isOnRoute ? "is-muted-label" : ""
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    {st.label}
+                  </text>
+
+                  {/* Subtle elevation & sublabel when selected, primary, or hovered */}
+                  {(isSelected || isHovered || st.isPrimary) && (
+                    <text
+                      x={0}
+                      y={17}
+                      textAnchor={st.anchor}
+                      className={`carto-station-sublabel ${isSelected ? "is-selected-sub" : ""}`}
+                    >
+                      {st.sublabel}
+                    </text>
+                  )}
+                </g>
               </g>
             );
           })}
         </g>
       </svg>
 
-      {/* Subtle Vintage Ink Zoom / Pan Controls */}
-      <div className="carto-zoom-controls" aria-label="Map view controls">
-        <button
-          type="button"
-          className="carto-zoom-btn"
-          onClick={() => handleZoomChange(zoom + 0.35)}
-          title="Zoom in"
-          aria-label="Zoom in map"
-        >
-          <Plus size={13} />
-        </button>
-        <button
-          type="button"
-          className="carto-zoom-btn"
-          onClick={() => handleZoomChange(zoom - 0.35)}
-          disabled={zoom <= 1.02}
-          title="Zoom out"
-          aria-label="Zoom out map"
-        >
-          <Minus size={13} />
-        </button>
-        <button
-          type="button"
-          className={`carto-zoom-btn ${zoom > 1.02 ? "is-active" : ""}`}
-          onClick={zoom > 1.02 ? handleResetView : handleFocusActive}
-          title={zoom > 1.02 ? "Show full Himalayan atlas" : `Focus on ${activeStation.label}`}
-          aria-label={zoom > 1.02 ? "Reset to full map" : `Focus on ${activeStation.label}`}
-        >
-          {zoom > 1.02 ? <RotateCcw size={12} /> : <Crosshair size={13} />}
-        </button>
-      </div>
+      {/* Subtle Vintage Ink Zoom / Pan Controls (Desktop & Laptop only) */}
+      {!isMobile && (
+        <div className="carto-zoom-controls" aria-label="Map view controls">
+          <button
+            type="button"
+            className="carto-zoom-btn"
+            onClick={() => handleZoomChange(zoom + 0.35)}
+            title="Zoom in"
+            aria-label="Zoom in map"
+          >
+            <Plus size={13} />
+          </button>
+          <button
+            type="button"
+            className="carto-zoom-btn"
+            onClick={() => handleZoomChange(zoom - 0.35)}
+            disabled={zoom <= 1.02}
+            title="Zoom out"
+            aria-label="Zoom out map"
+          >
+            <Minus size={13} />
+          </button>
+          <button
+            type="button"
+            className={`carto-zoom-btn ${zoom > 1.02 ? "is-active" : ""}`}
+            onClick={zoom > 1.02 ? handleResetView : handleFocusActive}
+            title={zoom > 1.02 ? "Show full Himalayan atlas" : `Focus on ${activeStation.label}`}
+            aria-label={zoom > 1.02 ? "Reset to full map" : `Focus on ${activeStation.label}`}
+          >
+            {zoom > 1.02 ? <RotateCcw size={12} /> : <Crosshair size={13} />}
+          </button>
+        </div>
+      )}
 
       {/* Discreet Cartographer's Footnote */}
       <div className="carto-parchment-footnote">
