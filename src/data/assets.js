@@ -26,7 +26,7 @@ export const defaultAssetConfig = {
     page: "Philosophy",
     placeholderColor: "#adefea",
     placeholderBorder: "none",
-    borderRadius: "14px",
+    borderRadius: "8px",
     aspectRatio: "473 / 248",
     src: manifestoImage,
     alt: "Plein air easel and watercolor study before Ladakh monastery"
@@ -37,7 +37,7 @@ export const defaultAssetConfig = {
     page: "Philosophy",
     placeholderColor: "#9ee6de",
     placeholderBorder: "none",
-    borderRadius: "14px",
+    borderRadius: "8px",
     aspectRatio: "473 / 248",
     src: null,
     alt: "Plein air high-altitude painting slot"
@@ -48,7 +48,7 @@ export const defaultAssetConfig = {
     page: "Philosophy",
     placeholderColor: "#93ded6",
     placeholderBorder: "none",
-    borderRadius: "14px",
+    borderRadius: "8px",
     aspectRatio: "473 / 248",
     src: null,
     alt: "Himalayan mineral pigment mulling slot"
@@ -59,7 +59,7 @@ export const defaultAssetConfig = {
     page: "Philosophy",
     placeholderColor: "#89d6cd",
     placeholderBorder: "none",
-    borderRadius: "14px",
+    borderRadius: "8px",
     aspectRatio: "473 / 248",
     src: null,
     alt: "Accordion travel journal binding slot"
@@ -72,7 +72,7 @@ export const defaultAssetConfig = {
     page: "Journey",
     placeholderColor: "#93ded6",
     placeholderBorder: "none",
-    borderRadius: "10px",
+    borderRadius: "8px",
     aspectRatio: "219 / 213",
     src: null,
     alt: "The First Light card preview"
@@ -83,7 +83,7 @@ export const defaultAssetConfig = {
     page: "Journey",
     placeholderColor: "#adefea",
     placeholderBorder: "none",
-    borderRadius: "10px",
+    borderRadius: "8px",
     aspectRatio: "219 / 213",
     src: null,
     alt: "The Heartland Passage card preview"
@@ -94,7 +94,7 @@ export const defaultAssetConfig = {
     page: "Journey",
     placeholderColor: "#97e1df",
     placeholderBorder: "none",
-    borderRadius: "10px",
+    borderRadius: "8px",
     aspectRatio: "219 / 213",
     src: null,
     alt: "Beyond the Blue card preview"
@@ -105,7 +105,7 @@ export const defaultAssetConfig = {
     page: "Journey",
     placeholderColor: "#7ed6cf",
     placeholderBorder: "none",
-    borderRadius: "10px",
+    borderRadius: "8px",
     aspectRatio: "219 / 213",
     src: null,
     alt: "The Grand Traverse card preview"
@@ -118,7 +118,7 @@ export const defaultAssetConfig = {
     page: "Journey Detail",
     placeholderColor: "#adefea",
     placeholderBorder: "none",
-    borderRadius: "10px",
+    borderRadius: "8px",
     aspectRatio: "471 / 291",
     src: null,
     alt: "Selected expedition landscape slot"

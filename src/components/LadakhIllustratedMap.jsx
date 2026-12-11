@@ -836,29 +836,6 @@ export default function LadakhIllustratedMap({
           pointerEvents="none"
         />
 
-        {/* Delicate double-hairline explorer journal border */}
-        <g pointerEvents="none" opacity="0.48">
-          <rect
-            x="16"
-            y="16"
-            width={MAP_W - 32}
-            height={MAP_H - 32}
-            fill="none"
-            stroke="#5a4532"
-            strokeWidth="1.1"
-          />
-          <rect
-            x="22"
-            y="22"
-            width={MAP_W - 44}
-            height={MAP_H - 44}
-            fill="none"
-            stroke="#5a4532"
-            strokeWidth="0.55"
-            strokeDasharray="6 3"
-          />
-        </g>
-
         {/* Delicate geographical region annotations integrated into open areas */}
         <g pointerEvents="none" className="carto-region-watermarks">
           <text x="155" y="138" transform="rotate(-12 155 138)">
