@@ -1,5 +1,25 @@
 import * as THREE from "three";
-import { getOptimizedImageUrl, sortBookPages } from "../../config/imagekit";
+import {
+  DESKTOP_COVER_IMAGE_WIDTH,
+  MOBILE_COVER_IMAGE_WIDTH,
+  getCachedDecodedImage,
+  getOptimizedImageUrl,
+  getResponsiveBookCoverUrl,
+  loadDecodedImage,
+  sortBookPages,
+} from "../../config/imagekit";
+
+function drawCoverBitmap(ctx, pw, ph, img) {
+  ctx.drawImage(img, 0, 0, pw, ph);
+  // Spine groove highlight on the left
+  const groove = ctx.createLinearGradient(0, 0, 18, 0);
+  groove.addColorStop(0, "rgba(0, 0, 0, 0.35)");
+  groove.addColorStop(0.3, "rgba(0, 0, 0, 0.08)");
+  groove.addColorStop(0.6, "rgba(255, 255, 255, 0.06)");
+  groove.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.fillStyle = groove;
+  ctx.fillRect(0, 0, 18, ph);
+}
 
 /**
  * Draws the subtle archival cotton rag paper grain onto a page canvas.
@@ -24,7 +44,11 @@ function paintArchivalPaperBase(ctx, pw, ph, dotAlpha = 0.015) {
  * - Page Last-1: Inside Back Cover (Finis endpaper)
  * - Page Last: Back Cover Exterior (archival bookcloth + atelier imprint)
  */
-export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 396) {
+export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 396, options = {}) {
+  const isMobile =
+    options.isMobile ??
+    (typeof window !== "undefined" ? window.innerWidth <= 768 : pageWidth <= 220);
+  const targetImageWidth = isMobile ? MOBILE_COVER_IMAGE_WIDTH : DESKTOP_COVER_IMAGE_WIDTH;
   const dpr = Math.min(2, typeof window !== "undefined" ? window.devicePixelRatio || 2 : 2);
   const w = Math.round(pageWidth * dpr);
   const h = Math.round(pageHeight * dpr);
@@ -59,39 +83,29 @@ export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 39
     return { texture, canvas, ctx };
   }
 
-  // 1. Front Cover Exterior (Full brightness, zero artificial darkening)
-  const coverSrc = getOptimizedImageUrl(book.cover || book.image, pageWidth, { transform: false });
-  const fallbackCoverSrc = getOptimizedImageUrl(book.fallbackCover, pageWidth, { transform: false });
+  // 1. Front Cover Exterior (Reuse carousel-decoded cover bitmap when available; resized via ImageKit)
+  const coverSrc = getResponsiveBookCoverUrl(book, isMobile);
+  const fallbackCoverSrc = book.fallbackCover || null;
+  const cachedCoverImg =
+    getCachedDecodedImage(coverSrc) ||
+    (fallbackCoverSrc ? getCachedDecodedImage(fallbackCoverSrc) : null);
+
   const coverExt = makeTexture((ctx, pw, ph) => {
     ctx.fillStyle = book.coverColor || "#1b3358";
     ctx.fillRect(0, 0, pw, ph);
 
-    if (coverSrc || fallbackCoverSrc) {
-      let triedFallback = false;
-      const img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = () => {
-        ctx.drawImage(img, 0, 0, pw, ph);
-        // Spine groove highlight on the left
-        const groove = ctx.createLinearGradient(0, 0, 18, 0);
-        groove.addColorStop(0, "rgba(0, 0, 0, 0.35)");
-        groove.addColorStop(0.3, "rgba(0, 0, 0, 0.08)");
-        groove.addColorStop(0.6, "rgba(255, 255, 255, 0.06)");
-        groove.addColorStop(1, "rgba(0, 0, 0, 0)");
-        ctx.fillStyle = groove;
-        ctx.fillRect(0, 0, 18, ph);
-
-        coverExt.texture.needsUpdate = true;
-      };
-      img.onerror = () => {
-        if (!triedFallback && fallbackCoverSrc) {
-          triedFallback = true;
-          img.src = fallbackCoverSrc;
-        }
-      };
-      img.src = coverSrc || fallbackCoverSrc;
+    if (cachedCoverImg) {
+      drawCoverBitmap(ctx, pw, ph, cachedCoverImg);
     }
   });
+
+  if (!cachedCoverImg && (coverSrc || fallbackCoverSrc)) {
+    loadDecodedImage(coverSrc, fallbackCoverSrc).then((img) => {
+      if (!img) return;
+      drawCoverBitmap(coverExt.ctx, pageWidth, pageHeight, img);
+      coverExt.texture.needsUpdate = true;
+    });
+  }
   textureList.push(coverExt.texture);
 
   // 2. Front Cover Interior (Inside Front Cover Paste-down Endpaper)
@@ -156,9 +170,31 @@ export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 39
     const rawPageImage = p.imageUrl || p.image;
     const pageSrc =
       !p.isBlank && rawPageImage
-        ? getOptimizedImageUrl(rawPageImage, pageWidth, { transform: false })
+        ? getOptimizedImageUrl(rawPageImage, targetImageWidth, { transform: true, quality: 84 })
         : null;
     const captionText = p.caption || p.text || p.title || "";
+    const cachedPageImg = pageSrc ? getCachedDecodedImage(pageSrc) : null;
+
+    const drawLoadedPage = (ctx, pw, ph, img) => {
+      paintArchivalPaperBase(ctx, pw, ph, 0.015);
+
+      const pad = 14;
+      const artH = ph - 54;
+      const artW = pw - pad * 2;
+      ctx.drawImage(img, pad, pad, artW, artH);
+
+      if (captionText) {
+        ctx.fillStyle = "#1c1815";
+        ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText(captionText, pad, ph - 16);
+      }
+
+      ctx.fillStyle = "#8c8375";
+      ctx.font = "9px monospace";
+      ctx.textAlign = "right";
+      ctx.fillText(`§ ${pageNum}`, pw - pad, ph - 16);
+    };
 
     const pageItem = makeTexture((ctx, pw, ph) => {
       paintArchivalPaperBase(ctx, pw, ph, 0.015);
@@ -175,44 +211,18 @@ export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 39
         ctx.font = "9px monospace";
         ctx.textAlign = "right";
         ctx.fillText(`§ ${pageNum}`, pw - 24, ph - 24);
-      } else {
-        // Real uploaded page artwork
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => {
-          paintArchivalPaperBase(ctx, pw, ph, 0.015);
-
-          const pad = 14;
-          const artH = ph - 54;
-          const artW = pw - pad * 2;
-          ctx.drawImage(img, pad, pad, artW, artH);
-
-          if (captionText) {
-            ctx.fillStyle = "#1c1815";
-            ctx.font = "11px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
-            ctx.textAlign = "left";
-            ctx.fillText(captionText, pad, ph - 16);
-          }
-
-          ctx.fillStyle = "#8c8375";
-          ctx.font = "9px monospace";
-          ctx.textAlign = "right";
-          ctx.fillText(`§ ${pageNum}`, pw - pad, ph - 16);
-
-          pageItem.texture.needsUpdate = true;
-        };
-        img.onerror = () => {
-          // Keep clean blank archival paper on failed image load (no broken icon)
-          paintArchivalPaperBase(ctx, pw, ph, 0.015);
-          ctx.fillStyle = "#a09787";
-          ctx.font = "9px monospace";
-          ctx.textAlign = "right";
-          ctx.fillText(`§ ${pageNum}`, pw - 24, ph - 24);
-          pageItem.texture.needsUpdate = true;
-        };
-        img.src = pageSrc;
+      } else if (cachedPageImg) {
+        drawLoadedPage(ctx, pw, ph, cachedPageImg);
       }
     });
+
+    if (pageSrc && !cachedPageImg) {
+      loadDecodedImage(pageSrc, null).then((img) => {
+        if (!img) return;
+        drawLoadedPage(pageItem.ctx, pageWidth, pageHeight, img);
+        pageItem.texture.needsUpdate = true;
+      });
+    }
     textureList.push(pageItem.texture);
   });
 

@@ -78,6 +78,147 @@ export function getOptimizedImageUrl(imagePath, width = 720, options = {}) {
   return `${fullUrl}${separator}tr=w-${width},f-auto,q-${quality}`;
 }
 
+export const MOBILE_COVER_IMAGE_WIDTH = 560;
+export const DESKTOP_COVER_IMAGE_WIDTH = 640;
+
+/**
+ * Resolves the responsive ImageKit cover URL (w-560 on mobile, w-640 on desktop,
+ * f-auto, q-84) while preserving local fallback paths untouched.
+ */
+export function getResponsiveBookCoverUrl(book = {}, isMobile = false) {
+  const width = isMobile ? MOBILE_COVER_IMAGE_WIDTH : DESKTOP_COVER_IMAGE_WIDTH;
+  const primary = getOptimizedImageUrl(book.cover || book.image, width, {
+    transform: true,
+    quality: 84,
+  });
+  return primary || book.fallbackCover || null;
+}
+
+const decodedImageCache = new Map();
+const pendingImageDecodes = new Map();
+
+/**
+ * Stores an already-loaded HTMLImageElement after ensuring off-thread decode
+ * completes cleanly so subsequent canvas/WebGL consumers can draw synchronously.
+ */
+export function cacheDecodedImage(src, imgEl) {
+  if (!src || !imgEl || !imgEl.complete || imgEl.naturalWidth <= 0) {
+    return Promise.resolve(null);
+  }
+  const existing = decodedImageCache.get(src);
+  if (existing && existing.complete && existing.naturalWidth > 0) {
+    return Promise.resolve(existing);
+  }
+
+  if (pendingImageDecodes.has(src)) {
+    return pendingImageDecodes.get(src);
+  }
+
+  const promise = (typeof imgEl.decode === "function"
+    ? imgEl.decode().catch(() => {})
+    : Promise.resolve()
+  )
+    .then(() => {
+      if (imgEl.complete && imgEl.naturalWidth > 0) {
+        decodedImageCache.set(src, imgEl);
+        return imgEl;
+      }
+      return null;
+    })
+    .finally(() => {
+      pendingImageDecodes.delete(src);
+    });
+
+  pendingImageDecodes.set(src, promise);
+  return promise;
+}
+
+/**
+ * Returns a previously decoded HTMLImageElement synchronously if resident in cache.
+ */
+export function getCachedDecodedImage(src) {
+  if (!src) return null;
+  const cached = decodedImageCache.get(src);
+  if (cached && cached.complete && cached.naturalWidth > 0) {
+    return cached;
+  }
+  return null;
+}
+
+function fetchAndDecodeSingle(src) {
+  if (!src) return Promise.resolve(null);
+  const cached = getCachedDecodedImage(src);
+  if (cached) return Promise.resolve(cached);
+
+  if (pendingImageDecodes.has(src)) {
+    return pendingImageDecodes.get(src);
+  }
+
+  const promise = new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.decoding = "async";
+
+    const finalize = () => {
+      if (img.naturalWidth <= 0) {
+        resolve(null);
+        return;
+      }
+      if (typeof img.decode === "function") {
+        img
+          .decode()
+          .catch(() => {})
+          .finally(() => {
+            if (img.complete && img.naturalWidth > 0) {
+              decodedImageCache.set(src, img);
+              resolve(img);
+            } else {
+              resolve(null);
+            }
+          });
+      } else {
+        decodedImageCache.set(src, img);
+        resolve(img);
+      }
+    };
+
+    img.onload = finalize;
+    img.onerror = () => resolve(null);
+    img.src = src;
+
+    if (img.complete && img.naturalWidth > 0) {
+      finalize();
+    }
+  }).finally(() => {
+    pendingImageDecodes.delete(src);
+  });
+
+  pendingImageDecodes.set(src, promise);
+  return promise;
+}
+
+/**
+ * Loads and decodes an image off the main thread, deduplicating concurrent requests
+ * and falling back gracefully to a local asset if provided.
+ */
+export async function loadDecodedImage(primarySrc, fallbackSrc = null) {
+  const cachedPrimary = getCachedDecodedImage(primarySrc);
+  if (cachedPrimary) return cachedPrimary;
+
+  if (primarySrc) {
+    const primaryImg = await fetchAndDecodeSingle(primarySrc);
+    if (primaryImg) return primaryImg;
+  }
+
+  if (fallbackSrc && fallbackSrc !== primarySrc) {
+    const cachedFallback = getCachedDecodedImage(fallbackSrc);
+    if (cachedFallback) return cachedFallback;
+    return fetchAndDecodeSingle(fallbackSrc);
+  }
+
+  return null;
+}
+
 /**
  * Sorts a book's pages array using explicit numeric page order (`order` / `pageNumber`)
  * rather than alphabetical filename sorting.

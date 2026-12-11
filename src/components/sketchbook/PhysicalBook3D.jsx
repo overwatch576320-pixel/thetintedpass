@@ -1,5 +1,5 @@
-import React, { useRef } from "react";
-import { getOptimizedImageUrl } from "../../config/imagekit";
+import React, { useEffect, useRef } from "react";
+import { cacheDecodedImage, getResponsiveBookCoverUrl } from "../../config/imagekit";
 import "./physical-book-3d.css";
 
 /**
@@ -24,15 +24,22 @@ export function PhysicalBook3D({
 }) {
   const rootRef = useRef(null);
   const assemblyRef = useRef(null);
+  const coverImgRef = useRef(null);
 
   const isMobile = dimensions.isMobile || (typeof window !== "undefined" && window.innerWidth <= 768);
   const bookDepth = isMobile ? 14 : 18;
   const halfDepth = bookDepth / 2;
   const closedW = dimensions.closedWidth || 280;
   const closedH = dimensions.closedHeight || 396;
-  const coverSrc =
-    getOptimizedImageUrl(book.cover || book.image, closedW, { transform: false }) ||
-    book.fallbackCover;
+  const coverSrc = getResponsiveBookCoverUrl(book, isMobile);
+
+  useEffect(() => {
+    const imgEl = coverImgRef.current;
+    if (!imgEl || !imgEl.complete || imgEl.naturalWidth <= 0) return;
+    const activeKey =
+      imgEl.dataset.fallbackApplied === "1" ? book.fallbackCover : coverSrc;
+    cacheDecodedImage(activeKey, imgEl);
+  }, [coverSrc, book.fallbackCover]);
 
   return (
     <div
@@ -129,10 +136,20 @@ export function PhysicalBook3D({
           {/* Front Exterior Face (Cover Artwork) */}
           <div className="cover-face-exterior">
             <img
+              ref={coverImgRef}
               src={coverSrc}
               alt={book.title || "Sketchbook Cover"}
               className="cover-stock-image"
+              crossOrigin="anonymous"
+              decoding="async"
               draggable={false}
+              onLoad={(e) => {
+                const activeKey =
+                  e.currentTarget.dataset.fallbackApplied === "1"
+                    ? book.fallbackCover
+                    : coverSrc;
+                cacheDecodedImage(activeKey, e.currentTarget);
+              }}
               onError={(e) => {
                 if (book.fallbackCover && e.currentTarget.dataset.fallbackApplied !== "1") {
                   e.currentTarget.dataset.fallbackApplied = "1";
