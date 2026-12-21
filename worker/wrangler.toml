@@ -1,0 +1,54 @@
+name = "thetintedpass-api"
+main = "src/index.js"
+compatibility_date = "2026-02-01"
+workers_dev = false
+
+routes = [
+  { pattern = "api.thetintedpass.in", custom_domain = true }
+]
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[vars]
+ENVIRONMENT = "production"
+ALLOWED_ORIGINS = "https://thetintedpass.in"
+
+# Required production secrets (set via `wrangler secret put <NAME>`, never committed here):
+# - ADMIN_EMAIL
+# - ADMIN_PASSWORD_HASH (PBKDF2-SHA256 PHC hash generated via `npm --prefix worker run hash:password`)
+# - ADMIN_PASSWORD_PEPPER (optional HMAC pepper when using `$pbkdf2-sha256-pepper-v1$...` hashes)
+# - MFA_ENCRYPTION_KEY (required 32+ char dedicated secret for AES-256-GCM TOTP secret encryption, challenges & recovery code HMACs)
+# - MFA_BOOTSTRAP_CODE (one-time 12+ char secret required only for initial MFA enrollment; delete after first admin MFA setup)
+# - RATE_LIMIT_SALT (required in production for login & enquiry keyed HMAC rate limiting)
+# - IMAGEKIT_PRIVATE_KEY (required for server-side ImageKit uploads & deletions)
+# Optional public configuration (or `[vars]`): IMAGEKIT_URL_ENDPOINT = "https://ik.imagekit.io/thetintedpass/thetintedpass"
+
+# Production D1 database binding provisioned in account 0ef29dfea58b7dd78fae7c5484c24fb5.
+[[d1_databases]]
+binding = "DB"
+database_name = "thetintedpass_db"
+database_id = "76ba2076-a9ba-44fa-b991-aea68814114a"
+migrations_dir = "migrations"
+
+# ---------------------------------------------------------------------------
+# Local Development Environment (`wrangler dev --local --env dev_local`)
+# Credentials are supplied locally via `.dev.vars.dev_local` (never committed).
+# ---------------------------------------------------------------------------
+
+[env.dev_local]
+name = "thetintedpass-api-dev-local"
+workers_dev = false
+
+[env.dev_local.vars]
+ENVIRONMENT = "development"
+ALLOWED_ORIGINS = "https://thetintedpass.in,http://localhost:5173,http://127.0.0.1:5173"
+
+[[env.dev_local.d1_databases]]
+binding = "DB"
+database_name = "thetintedpass_db"
+database_id = "76ba2076-a9ba-44fa-b991-aea68814114a"
+migrations_dir = "migrations"

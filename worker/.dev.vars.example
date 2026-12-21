@@ -1,0 +1,33 @@
+# Copy this file to `.dev.vars` (or `.dev.vars.dev_local` when passing `--env dev_local`)
+# ONLY for local Worker development.
+# Never commit `.dev.vars*` or place real passwords/secrets into `wrangler.toml` or Git.
+
+ENVIRONMENT=development
+ALLOWED_ORIGINS=https://thetintedpass.in,http://localhost:5173,http://127.0.0.1:5173
+
+# Administrator email authorized to sign into `/api/admin/auth/login`.
+ADMIN_EMAIL=dev-admin@example.invalid
+
+# PBKDF2-SHA256 hash generated via `npm run hash:password` (never store plaintext passwords).
+# Format: $pbkdf2-sha256$i=100000$<saltB64Url>$<hashB64Url>
+# Leave blank until generated locally via `npm run hash:password`.
+ADMIN_PASSWORD_HASH=
+
+# Optional server-side HMAC pepper when hashing with `ADMIN_PASSWORD_PEPPER=... npm run hash:password`.
+# ADMIN_PASSWORD_PEPPER=
+
+# Dedicated secret (32+ chars) for encrypting TOTP secrets at rest (AES-256-GCM) and signing MFA challenges/recovery HMACs.
+# Generate locally with: node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+MFA_ENCRYPTION_KEY=local-dev-only-mfa-encryption-key-change-me-32b
+
+# Required only during initial MFA bootstrap when mfa_enabled = 0 (min 12 chars).
+# Permanently consumed in D1 once MFA enrollment completes; delete in production after setup.
+MFA_BOOTSTRAP_CODE=local-dev-bootstrap-code-change-me
+
+# Required in production (`ENVIRONMENT != "development"`) via `wrangler secret put RATE_LIMIT_SALT`
+# for keyed HMAC-SHA256 login & enquiry rate limiting + duplicate-submission hashing.
+RATE_LIMIT_SALT=local-dev-only-rate-limit-salt
+
+# ImageKit server-side secret & optional endpoint configuration (keep private key strictly out of Git):
+# IMAGEKIT_PRIVATE_KEY=
+# IMAGEKIT_URL_ENDPOINT=https://ik.imagekit.io/thetintedpass/thetintedpass
