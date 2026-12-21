@@ -1,581 +1,2062 @@
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  Lock,
-  Unlock,
-  Save,
+  AlertTriangle,
+  BookOpen,
+  Check,
   CheckCircle2,
-  Trash2,
-  LogOut,
-  Image as ImageIcon,
-  RotateCcw,
-  Sliders,
+  Clock,
+  Copy,
+  ExternalLink,
+  Eye,
+  EyeOff,
   FileText,
-  Compass,
+  Image as ImageIcon,
   Inbox,
-  BookOpen
+  KeyRound,
+  LayoutDashboard,
+  Loader2,
+  Lock,
+  LogOut,
+  Menu,
+  RefreshCw,
+  Save,
+  Send,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
+  X,
 } from "lucide-react";
-import { useSiteContent } from "../context/SiteContentContext";
-import { defaultAssetConfig } from "../data/assets";
-import SketchbookAdmin from "../components/admin/SketchbookAdmin";
+import { defaultContent, mergePublishedContent, useSiteContent } from "../context/SiteContentContext";
+import {
+  fetchAdminContent,
+  fetchAdminEnquiries,
+  fetchAdminMedia,
+  fetchAdminSketchbook,
+  fetchBackendOverview,
+  inspectLegacyLocalContent,
+  prepareContentForD1,
+  publishAdminDraft,
+  publishAdminSketchbook,
+  saveAdminDraft,
+  saveAdminSketchbookDraft,
+} from "../lib/adminStudioApi";
+import {
+  buildBaselineSketchbookDocument,
+  normalizeFiveBookDocument,
+  prepareSketchbookForD1,
+} from "../lib/sketchbookAdapter";
+import {
+  acknowledgeAdminRecoveryCodes,
+  checkAdminSession,
+  clearLegacyClientAuthState,
+  completeAdminMfaEnrollment,
+  loginAdmin,
+  logoutAdmin,
+  startAdminMfaEnrollment,
+  verifyAdminMfaChallenge,
+} from "../lib/adminAuth";
+import AdminDashboard from "../components/admin/AdminDashboard";
+import WebsiteContentEditor from "../components/admin/WebsiteContentEditor";
+import SketchbookStudio from "../components/admin/SketchbookStudio";
+import MediaLibrary from "../components/admin/MediaLibrary";
+import EnquiriesPanel from "../components/admin/EnquiriesPanel";
+import WebsiteSettings from "../components/admin/WebsiteSettings";
+import "../styles/adminStudio.css";
 
-export default function Admin() {
+const NAV_ITEMS = [
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, group: "STUDIO" },
+  { id: "content", label: "Website Content", icon: FileText, group: "PUBLISHING" },
+  { id: "sketchbook", label: "Sketchbook", icon: BookOpen, group: "PUBLISHING" },
+  { id: "media", label: "Media Library", icon: ImageIcon, group: "PUBLISHING" },
+  { id: "enquiries", label: "Enquiries", icon: Inbox, group: "OPERATIONS" },
+  { id: "settings", label: "Website Settings", icon: Settings, group: "OPERATIONS" },
+];
+
+const PAGE_TITLES = {
+  dashboard: "Editorial Studio Overview",
+  content: "Website Content Editor",
+  sketchbook: "Atelier 5-Book Sketchbook",
+  media: "Visual Media Library",
+  enquiries: "Private Enquiries Desk",
+  settings: "Website Settings",
+};
+
+function formatShortTime(iso) {
+  if (!iso) return "";
+  try {
+    return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  } catch {
+    return iso;
+  }
+}
+
+/**
+ * Authenticated Editorial CMS Workspace.
+ * Mounted ONLY after server-verified Cloudflare Access authentication succeeds.
+ */
+function AdminStudioWorkspace({ admin, onSignOut, onSessionInvalidated }) {
   const {
-    content,
-    enquiries,
-    updateContentItem,
-    updateAsset,
-    resetAsset,
-    updateFullContent,
-    resetContent,
-    updateEnquiryStatus,
-    deleteEnquiry
+    content: publicSiteContent,
+    enquiries: legacyEnquiries,
+    refreshPublishedContent,
   } = useSiteContent();
 
-  const [authenticated, setAuthenticated] = useState(() => {
-    return sessionStorage.getItem("tp_admin_auth") === "true";
+  const [activeNav, setActiveNav] = useState("dashboard");
+  const [contentSection, setContentSection] = useState("home");
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [notice, setNotice] = useState(null); // { text, tone: "success" | "info" | "error" }
+
+  // Persistent D1 Draft & Published States
+  const [draftContent, setDraftContent] = useState(() => defaultContent);
+  const [savedServerDraftJson, setSavedServerDraftJson] = useState(null);
+  const [publishedServerJson, setPublishedServerJson] = useState(null);
+  const [draftMeta, setDraftMeta] = useState({
+    exists: false,
+    version: 0,
+    updatedAt: null,
+    updatedByEmail: null,
   });
-  const [passcode, setPasscode] = useState("");
-  const [authError, setAuthError] = useState("");
-
-  const [activeTab, setActiveTab] = useState("assets");
-  const [saveSuccessMsg, setSaveSuccessMsg] = useState("");
-
-  // Local state for editable text settings
-  const [settings, setSettings] = useState({
-    seasonalLabel: content.seasonalLabel || "ATELIER SEASON 2026",
-    geoStrip: content.geoStrip || "LADAKH, TRANS-HIMALAYAS · 34°09′09″ N, 77°34′30″ E · 3,500M - 5,360M",
-    heroHeading: content.heroHeading || "Beyond Generic Sightseeing",
-    heroParagraph: content.heroParagraph || "",
-    philosophyHeadline: content.philosophyHeadline || "Art is the Antidote for Life",
-    philosophyIntro: content.philosophyIntro || "",
-    manifestoHeading: content.manifestoHeading || "THE MANIFESTO",
-    manifestoBody: content.manifestoBody || "",
-    journeyHeading: content.journeyHeading || "Four Trans-Himalayan Journeys-",
-    journeyIntro: content.journeyIntro || "",
-    exploreHeading: content.exploreHeading || "Topography of the Trans-Himalayas",
-    exploreIntro: content.exploreIntro || "",
-    artHeading: content.artHeading || "The Art of Seeing: Himalayan Studio Practice",
-    artIntro: content.artIntro || "",
-    contactHeading: content.contactHeading || "Begin Your Journey",
-    contactIntro: content.contactIntro || "",
-    contactEmail: content.contactEmail || "hello@thetintedpass.com",
-    contactPhone: content.contactPhone || "+91 98765 43210",
-    contactAddress: content.contactAddress || "Old Town Heritage Precinct, Leh, Ladakh 194101"
+  const [publishedMeta, setPublishedMeta] = useState({
+    exists: false,
+    version: 0,
+    updatedAt: null,
+    publishedAt: null,
+    updatedByEmail: null,
+    content: null,
   });
 
-  const handleLogin = (e) => {
-    e.preventDefault();
-    setAuthError("");
-    // Check credentials (supports studio key or atelier2026)
-    const validKey = import.meta.env.VITE_ADMIN_KEY || "atelier2026";
-    if (passcode.trim() === validKey || passcode.trim() === "atelier2026") {
-      setAuthenticated(true);
-      sessionStorage.setItem("tp_admin_auth", "true");
+  const [isLoadingD1, setIsLoadingD1] = useState(true);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [isImportingLegacy, setIsImportingLegacy] = useState(false);
+  const [legacyDismissed, setLegacyDismissed] = useState(false);
+
+  const [backendStatus, setBackendStatus] = useState({
+    backendConnected: false,
+    databaseStatus: "checking",
+    contentInitialized: false,
+    publishedVersion: null,
+    lastPublishedAt: null,
+    publishedContent: null,
+    publishedSketchbook: null,
+  });
+
+  const [mediaState, setMediaState] = useState({
+    assets: [],
+    summary: { totalCount: 0, activeCount: 0, archivedCount: 0, referencedCount: 0 },
+    loading: true,
+    error: null,
+  });
+
+  const [enquiriesSummary, setEnquiriesSummary] = useState({
+    total: 0,
+    new: 0,
+    contacted: 0,
+    resolved: 0,
+  });
+  const [recentEnquiries, setRecentEnquiries] = useState([]);
+
+  const handleEnquirySummaryChange = useCallback((nextSummary, latestRows = null) => {
+    if (nextSummary) setEnquiriesSummary(nextSummary);
+    if (Array.isArray(latestRows)) setRecentEnquiries(latestRows);
+  }, []);
+
+  // Persistent D1 Five-Book Sketchbook States
+  const [sketchbookDraft, setSketchbookDraft] = useState(() => buildBaselineSketchbookDocument());
+  const [savedServerSketchbookJson, setSavedServerSketchbookJson] = useState(null);
+  const [publishedServerSketchbookJson, setPublishedServerSketchbookJson] = useState(null);
+  const [sketchbookDraftMeta, setSketchbookDraftMeta] = useState({
+    exists: false,
+    version: 0,
+    updatedAt: null,
+    updatedByEmail: null,
+  });
+  const [sketchbookPublishedMeta, setSketchbookPublishedMeta] = useState({
+    exists: false,
+    version: 0,
+    updatedAt: null,
+    publishedAt: null,
+    updatedByEmail: null,
+  });
+  const [isSavingSketchbook, setIsSavingSketchbook] = useState(false);
+  const [isPublishingSketchbook, setIsPublishingSketchbook] = useState(false);
+  const [pendingNavTarget, setPendingNavTarget] = useState(null);
+  const [recoveryWarningDismissed, setRecoveryWarningDismissed] = useState(
+    () => admin?.recoveryCodesAcknowledged !== false
+  );
+
+  const refreshMediaLibrary = useCallback(
+    async (signal = null) => {
+      setMediaState((prev) => ({ ...prev, loading: true, error: null }));
+      const mediaRes = await fetchAdminMedia({}, { signal });
+      if (signal?.aborted || mediaRes.aborted) return;
+
+      if (mediaRes.authError) {
+        onSessionInvalidated(mediaRes.error);
+        return;
+      }
+
+      if (!mediaRes.ok) {
+        setMediaState((prev) => ({
+          ...prev,
+          loading: false,
+          error: mediaRes.error || "Unable to load D1 Media Library.",
+        }));
+        return;
+      }
+
+      setMediaState({
+        assets: mediaRes.assets,
+        summary: mediaRes.summary,
+        loading: false,
+        error: null,
+      });
+    },
+    [onSessionInvalidated]
+  );
+
+  const triggerNotice = useCallback((text, tone = "success") => {
+    setNotice({ text, tone });
+  }, []);
+
+  useEffect(() => {
+    if (!notice || notice.tone === "error") return;
+    const timer = setTimeout(() => setNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  const loadWorkspaceData = useCallback(
+    async (signal = null, { preserveDirtyDraft = false } = {}) => {
+      setIsLoadingD1(true);
+      const [overview, adminRes, mediaRes, enquiriesRes, sketchbookRes] = await Promise.all([
+        fetchBackendOverview({ signal }),
+        fetchAdminContent({ signal }),
+        fetchAdminMedia({}, { signal }),
+        fetchAdminEnquiries({ page: 1, pageSize: 4 }, { signal }),
+        fetchAdminSketchbook({ signal }),
+      ]);
+
+      if (signal?.aborted || adminRes.aborted) {
+        return;
+      }
+
+      setBackendStatus(overview);
+
+      if (adminRes.authError) {
+        setIsLoadingD1(false);
+        onSessionInvalidated(adminRes.error);
+        return;
+      }
+
+      if (mediaRes?.authError) {
+        setIsLoadingD1(false);
+        onSessionInvalidated(mediaRes.error);
+        return;
+      }
+
+      if (enquiriesRes?.authError) {
+        setIsLoadingD1(false);
+        onSessionInvalidated(enquiriesRes.error);
+        return;
+      }
+
+      if (sketchbookRes?.authError) {
+        setIsLoadingD1(false);
+        onSessionInvalidated(sketchbookRes.error);
+        return;
+      }
+
+      if (sketchbookRes && !sketchbookRes.aborted && sketchbookRes.ok) {
+        const d1SbDraft = sketchbookRes.draft || { exists: false, sketchbook: null, version: 0 };
+        const d1SbPub = sketchbookRes.published || { exists: false, sketchbook: null, version: 0 };
+
+        setSketchbookDraftMeta({
+          exists: Boolean(d1SbDraft.exists),
+          version: Number(d1SbDraft.version || 0),
+          updatedAt: d1SbDraft.updatedAt || null,
+          updatedByEmail: d1SbDraft.updatedByEmail || null,
+        });
+        setSketchbookPublishedMeta({
+          exists: Boolean(d1SbPub.exists),
+          version: Number(d1SbPub.version || 0),
+          updatedAt: d1SbPub.updatedAt || null,
+          publishedAt: d1SbPub.publishedAt || null,
+          updatedByEmail: d1SbPub.updatedByEmail || null,
+        });
+
+        const mergedSbDraft = normalizeFiveBookDocument(d1SbDraft.sketchbook || d1SbPub.sketchbook);
+        const preparedSbDraft = prepareSketchbookForD1(mergedSbDraft).payload;
+        setSavedServerSketchbookJson(JSON.stringify(preparedSbDraft));
+
+        if (d1SbPub.sketchbook) {
+          const mergedSbPub = normalizeFiveBookDocument(d1SbPub.sketchbook);
+          setPublishedServerSketchbookJson(
+            JSON.stringify(prepareSketchbookForD1(mergedSbPub).payload)
+          );
+        } else {
+          setPublishedServerSketchbookJson(null);
+        }
+
+        if (!preserveDirtyDraft) {
+          setSketchbookDraft(mergedSbDraft);
+        }
+      }
+
+      if (enquiriesRes && !enquiriesRes.aborted && enquiriesRes.ok) {
+        setEnquiriesSummary(enquiriesRes.summary);
+        setRecentEnquiries(enquiriesRes.enquiries);
+      }
+
+      if (mediaRes && !mediaRes.aborted) {
+        setMediaState(
+          mediaRes.ok
+            ? {
+                assets: mediaRes.assets,
+                summary: mediaRes.summary,
+                loading: false,
+                error: null,
+              }
+            : {
+                assets: [],
+                summary: { totalCount: 0, activeCount: 0, archivedCount: 0, referencedCount: 0 },
+                loading: false,
+                error: mediaRes.error || "Unable to load D1 Media Library.",
+              }
+        );
+      }
+
+      if (!adminRes.ok) {
+        setIsLoadingD1(false);
+        triggerNotice(adminRes.error || "Unable to load D1 draft content.", "error");
+        return;
+      }
+
+      const d1Draft = adminRes.draft || { exists: false, content: null, version: 0 };
+      const d1Pub = adminRes.published || { exists: false, content: null, version: 0 };
+
+      setDraftMeta({
+        exists: Boolean(d1Draft.exists),
+        version: Number(d1Draft.version || 0),
+        updatedAt: d1Draft.updatedAt || null,
+        updatedByEmail: d1Draft.updatedByEmail || null,
+      });
+
+      setPublishedMeta({
+        exists: Boolean(d1Pub.exists),
+        version: Number(d1Pub.version || 0),
+        updatedAt: d1Pub.updatedAt || null,
+        publishedAt: d1Pub.publishedAt || null,
+        updatedByEmail: d1Pub.updatedByEmail || null,
+        content: d1Pub.content || null,
+      });
+
+      const mergedDraft = mergePublishedContent(
+        defaultContent,
+        d1Draft.content || d1Pub.content || {}
+      );
+      const preparedDraft = prepareContentForD1(mergedDraft, defaultContent).payload;
+      setSavedServerDraftJson(JSON.stringify(preparedDraft));
+
+      if (d1Pub.content) {
+        const mergedPub = mergePublishedContent(defaultContent, d1Pub.content);
+        const preparedPub = prepareContentForD1(mergedPub, defaultContent).payload;
+        setPublishedServerJson(JSON.stringify(preparedPub));
+      } else {
+        setPublishedServerJson(null);
+      }
+
+      if (!preserveDirtyDraft) {
+        setDraftContent(mergedDraft);
+      }
+
+      setIsLoadingD1(false);
+    },
+    [onSessionInvalidated, triggerNotice]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    loadWorkspaceData(controller.signal);
+    return () => controller.abort();
+  }, [loadWorkspaceData]);
+
+  const currentEditorPrepared = useMemo(
+    () => prepareContentForD1(draftContent, defaultContent),
+    [draftContent]
+  );
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (!savedServerDraftJson) return false;
+    return JSON.stringify(currentEditorPrepared.payload) !== savedServerDraftJson;
+  }, [currentEditorPrepared.payload, savedServerDraftJson]);
+
+  const hasUnpublishedChanges = useMemo(() => {
+    if (!publishedServerJson) return draftMeta.exists || hasUnsavedChanges;
+    return JSON.stringify(currentEditorPrepared.payload) !== publishedServerJson;
+  }, [currentEditorPrepared.payload, publishedServerJson, draftMeta.exists, hasUnsavedChanges]);
+
+  const currentSketchbookPrepared = useMemo(
+    () => prepareSketchbookForD1(sketchbookDraft),
+    [sketchbookDraft]
+  );
+
+  const hasUnsavedSketchbookChanges = useMemo(() => {
+    if (!savedServerSketchbookJson) return false;
+    return JSON.stringify(currentSketchbookPrepared.payload) !== savedServerSketchbookJson;
+  }, [currentSketchbookPrepared.payload, savedServerSketchbookJson]);
+
+  const hasUnpublishedSketchbookChanges = useMemo(() => {
+    if (!publishedServerSketchbookJson) {
+      return sketchbookDraftMeta.exists || hasUnsavedSketchbookChanges;
+    }
+    return JSON.stringify(currentSketchbookPrepared.payload) !== publishedServerSketchbookJson;
+  }, [
+    currentSketchbookPrepared.payload,
+    publishedServerSketchbookJson,
+    sketchbookDraftMeta.exists,
+    hasUnsavedSketchbookChanges,
+  ]);
+
+  useEffect(() => {
+    const handleBeforeUnload = (evt) => {
+      if (hasUnsavedChanges || hasUnsavedSketchbookChanges) {
+        evt.preventDefault();
+        evt.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges, hasUnsavedSketchbookChanges]);
+
+  const legacyImport = useMemo(() => {
+    if (legacyDismissed || isLoadingD1) {
+      return { hasLegacyRecord: false, hasImportableChanges: false, changedKeys: [], excludedBase64Slots: [] };
+    }
+    return inspectLegacyLocalContent(draftContent, defaultContent);
+  }, [legacyDismissed, isLoadingD1, draftContent]);
+
+  const updateDraftFields = useCallback((patch) => {
+    setDraftContent((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const updateDraftAsset = useCallback((slotId, newConfig) => {
+    setDraftContent((prev) => {
+      const currentAssets = prev.assets || defaultContent.assets;
+      const baseSlot = currentAssets[slotId] || defaultContent.assets[slotId] || {};
+      return {
+        ...prev,
+        assets: {
+          ...currentAssets,
+          [slotId]: { ...baseSlot, ...newConfig },
+        },
+      };
+    });
+  }, []);
+
+  const resetDraftAsset = useCallback((slotId) => {
+    setDraftContent((prev) => {
+      const defaultSlot = defaultContent.assets?.[slotId];
+      if (!defaultSlot) return prev;
+      return {
+        ...prev,
+        assets: {
+          ...(prev.assets || defaultContent.assets),
+          [slotId]: defaultSlot,
+        },
+      };
+    });
+  }, []);
+
+  const handleSaveDraft = useCallback(
+    async (explicitCandidate = null) => {
+      if (isSavingDraft) return { ok: false };
+
+      const targetDoc = explicitCandidate || draftContent;
+      const prepared = prepareContentForD1(targetDoc, defaultContent);
+      if (prepared.dataUriSlots.length > 0) {
+        triggerNotice(
+          `Cannot save inline local file blobs (${prepared.dataUriSlots.join(
+            ", "
+          )}) to D1. Direct ImageKit server uploads activate in a later phase; use an ImageKit/HTTPS URL or revert those slots.`,
+          "error"
+        );
+        return { ok: false };
+      }
+
+      setIsSavingDraft(true);
+      const res = await saveAdminDraft(prepared.payload);
+      setIsSavingDraft(false);
+
+      if (res.authError) {
+        onSessionInvalidated(res.error);
+        return { ok: false };
+      }
+
+      if (!res.ok) {
+        triggerNotice(res.error || "Failed to save draft to D1.", "error");
+        return { ok: false };
+      }
+
+      setDraftMeta({
+        exists: true,
+        version: res.draftVersion,
+        updatedAt: res.updatedAt,
+        updatedByEmail: res.updatedByEmail,
+      });
+      setSavedServerDraftJson(JSON.stringify(prepared.payload));
+      refreshMediaLibrary();
+      triggerNotice(
+        `Draft v${res.draftVersion} saved to Cloudflare D1 (${formatShortTime(res.updatedAt)}).`,
+        "success"
+      );
+      return { ok: true, draftVersion: res.draftVersion };
+    },
+    [draftContent, isSavingDraft, onSessionInvalidated, triggerNotice]
+  );
+
+  const handlePublish = useCallback(async () => {
+    if (isPublishing || isSavingDraft) return;
+
+    setIsPublishing(true);
+
+    // Guarantee D1 `content:draft` contains current editor state before publishing
+    if (hasUnsavedChanges || !draftMeta.exists) {
+      const saveResult = await handleSaveDraft();
+      if (!saveResult.ok) {
+        setIsPublishing(false);
+        return;
+      }
+    }
+
+    const res = await publishAdminDraft();
+    setIsPublishing(false);
+
+    if (res.authError) {
+      onSessionInvalidated(res.error);
+      return;
+    }
+
+    if (!res.ok) {
+      triggerNotice(res.error || "Publishing failed. Published website content was not altered.", "error");
+      return;
+    }
+
+    if (res.content) {
+      const mergedPub = mergePublishedContent(defaultContent, res.content);
+      const preparedPub = prepareContentForD1(mergedPub, defaultContent).payload;
+      setPublishedServerJson(JSON.stringify(preparedPub));
+    }
+
+    setPublishedMeta({
+      exists: true,
+      version: res.publishedVersion,
+      updatedAt: res.publishedAt,
+      publishedAt: res.publishedAt,
+      updatedByEmail: res.publishedByEmail,
+      content: res.content || null,
+    });
+
+    // Refresh public content context, media reference badges, and backend overview cleanly
+    await Promise.all([
+      refreshPublishedContent?.(),
+      fetchBackendOverview().then(setBackendStatus),
+      refreshMediaLibrary(),
+    ]);
+
+    triggerNotice(
+      `Published v${res.publishedVersion} is now live (${formatShortTime(res.publishedAt)}).`,
+      "success"
+    );
+  }, [
+    isPublishing,
+    isSavingDraft,
+    hasUnsavedChanges,
+    draftMeta.exists,
+    handleSaveDraft,
+    onSessionInvalidated,
+    triggerNotice,
+    refreshPublishedContent,
+  ]);
+
+  const handleImportLegacyDraft = useCallback(async () => {
+    if (!legacyImport?.hasImportableChanges || isImportingLegacy) return;
+    setIsImportingLegacy(true);
+    const mergedImported = mergePublishedContent(defaultContent, legacyImport.importCandidate);
+    const result = await handleSaveDraft(mergedImported);
+    setIsImportingLegacy(false);
+
+    if (result.ok) {
+      setDraftContent(mergedImported);
+      setLegacyDismissed(true);
+      triggerNotice(
+        `Imported ${legacyImport.changedKeys.length} legacy browser field(s) into D1 Draft v${result.draftVersion}. Existing localStorage was preserved and published site was not changed.`,
+        "success"
+      );
+    }
+  }, [legacyImport, isImportingLegacy, handleSaveDraft, triggerNotice]);
+
+  const handleSaveSketchbookDraft = useCallback(
+    async (explicitCandidate = null) => {
+      if (isSavingSketchbook) return { ok: false };
+
+      const targetDoc = explicitCandidate || sketchbookDraft;
+      const prepared = prepareSketchbookForD1(targetDoc);
+      if (prepared.dataUriLocations.length > 0) {
+        triggerNotice(
+          `Cannot save inline local data URIs (${prepared.dataUriLocations.join(
+            ", "
+          )}) to D1. Select uploaded ImageKit images via Media Library instead.`,
+          "error"
+        );
+        return { ok: false };
+      }
+
+      setIsSavingSketchbook(true);
+      const res = await saveAdminSketchbookDraft(prepared.payload);
+      setIsSavingSketchbook(false);
+
+      if (res.authError) {
+        onSessionInvalidated(res.error);
+        return { ok: false };
+      }
+
+      if (!res.ok) {
+        triggerNotice(res.error || "Failed to save Sketchbook draft to D1.", "error");
+        return { ok: false };
+      }
+
+      setSketchbookDraft(prepared.payload);
+      setSketchbookDraftMeta({
+        exists: true,
+        version: res.draftVersion,
+        updatedAt: res.updatedAt,
+        updatedByEmail: res.updatedByEmail,
+      });
+      setSavedServerSketchbookJson(JSON.stringify(prepared.payload));
+      refreshMediaLibrary();
+      triggerNotice(
+        `Sketchbook Draft v${res.draftVersion} saved to Cloudflare D1 (${formatShortTime(res.updatedAt)}).`,
+        "success"
+      );
+      return { ok: true, draftVersion: res.draftVersion };
+    },
+    [sketchbookDraft, isSavingSketchbook, onSessionInvalidated, refreshMediaLibrary, triggerNotice]
+  );
+
+  const handlePublishSketchbook = useCallback(async () => {
+    if (isPublishingSketchbook || isSavingSketchbook) return;
+
+    setIsPublishingSketchbook(true);
+    if (hasUnsavedSketchbookChanges || !sketchbookDraftMeta.exists) {
+      const saveRes = await handleSaveSketchbookDraft();
+      if (!saveRes.ok) {
+        setIsPublishingSketchbook(false);
+        return;
+      }
+    }
+
+    const res = await publishAdminSketchbook();
+    setIsPublishingSketchbook(false);
+
+    if (res.authError) {
+      onSessionInvalidated(res.error);
+      return;
+    }
+
+    if (!res.ok) {
+      triggerNotice(
+        res.error || "Sketchbook publishing failed. Published homepage books were not changed.",
+        "error"
+      );
+      return;
+    }
+
+    const normalizedSavedDraft = normalizeFiveBookDocument(sketchbookDraft);
+    setPublishedServerSketchbookJson(JSON.stringify(prepareSketchbookForD1(normalizedSavedDraft).payload));
+    setSketchbookPublishedMeta({
+      exists: true,
+      version: res.publishedVersion,
+      updatedAt: res.publishedAt,
+      publishedAt: res.publishedAt,
+      updatedByEmail: res.publishedByEmail,
+    });
+
+    await Promise.all([
+      refreshPublishedContent?.(),
+      fetchBackendOverview().then(setBackendStatus),
+      refreshMediaLibrary(),
+    ]);
+
+    triggerNotice(
+      `Published Sketchbook v${res.publishedVersion} is now live (${formatShortTime(res.publishedAt)}).`,
+      "success"
+    );
+  }, [
+    isPublishingSketchbook,
+    isSavingSketchbook,
+    hasUnsavedSketchbookChanges,
+    sketchbookDraftMeta.exists,
+    handleSaveSketchbookDraft,
+    sketchbookDraft,
+    onSessionInvalidated,
+    refreshPublishedContent,
+    refreshMediaLibrary,
+    triggerNotice,
+  ]);
+
+  const executeNavigation = (target) => {
+    if (target.startsWith("content:")) {
+      const subSection = target.split(":")[1] || "home";
+      setActiveNav("content");
+      setContentSection(subSection);
     } else {
-      setAuthError("Invalid studio authentication key.");
+      setActiveNav(target);
+    }
+    setIsMobileNavOpen(false);
+    setPendingNavTarget(null);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
 
-  const handleLogout = () => {
-    setAuthenticated(false);
-    sessionStorage.removeItem("tp_admin_auth");
+  const handleNavigate = (target) => {
+    if (activeNav === "sketchbook" && target !== "sketchbook" && hasUnsavedSketchbookChanges) {
+      setPendingNavTarget(target);
+      setIsMobileNavOpen(false);
+      return;
+    }
+    executeNavigation(target);
   };
 
-  const triggerNotice = (msg) => {
-    setSaveSuccessMsg(msg);
-    setTimeout(() => setSaveSuccessMsg(""), 3500);
-  };
+  const groups = ["STUDIO", "PUBLISHING", "OPERATIONS"];
+  const assetSlots = Object.values(draftContent?.assets || {});
+  const configuredSlotCount = assetSlots.filter((s) => Boolean(s?.src)).length;
 
-  const handleSaveSettings = () => {
-    updateFullContent(settings);
-    triggerNotice("Site content successfully updated and published.");
-  };
+  return (
+    <div className="tp-studio">
+      {/* Mobile Slide-out Backdrop */}
+      <div
+        className={`tp-mobile-drawer-backdrop ${isMobileNavOpen ? "is-open" : ""}`}
+        onClick={() => setIsMobileNavOpen(false)}
+        aria-hidden="true"
+      />
 
-  // Image Asset file upload handler
-  const handleFileUpload = (slotId, file) => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const dataUrl = e.target.result;
-      updateAsset(slotId, { src: dataUrl });
-      triggerNotice(`Custom image assigned to slot: ${slotId}`);
-    };
-    reader.readAsDataURL(file);
-  };
-
-  if (!authenticated) {
-    return (
-      <div className="admin-viewport-wrapper" style={{ alignItems: "center", justifyContent: "center" }}>
-        <div style={{ width: "360px", background: "#131f33", border: "1px solid #1e293b", borderRadius: "14px", padding: "28px" }}>
-          <div style={{ textAlign: "center", marginBottom: "20px" }}>
-            <Lock size={32} color="#7fe2ff" style={{ margin: "0 auto 10px auto" }} />
-            <h2 style={{ fontFamily: "var(--font-display)", fontSize: "16px", color: "#ffffff", letterSpacing: "0.08em" }}>
-              THE TINTED PASS
-            </h2>
-            <p style={{ fontFamily: "var(--font-sans)", fontSize: "11px", color: "#94a3b8", marginTop: "4px" }}>
-              Authorized Studio Administrator Authentication
-            </p>
-          </div>
-
-          <form onSubmit={handleLogin} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            <input
-              type="password"
-              placeholder="Studio Access Passkey"
-              value={passcode}
-              onChange={(e) => setPasscode(e.target.value)}
-              required
-              style={{
-                background: "#0b1320",
-                border: "1px solid #243550",
-                borderRadius: "8px",
-                padding: "10px 14px",
-                color: "#ffffff",
-                fontFamily: "var(--font-sans)",
-                fontSize: "12px",
-                outline: "none"
-              }}
-            />
-            {authError && (
-              <span style={{ color: "#ef4444", fontSize: "11px" }}>{authError}</span>
-            )}
+      {/* Left Editorial Studio Sidebar */}
+      <aside
+        className={`tp-studio-sidebar ${isMobileNavOpen ? "is-open" : ""}`}
+        aria-label="Admin Studio Navigation"
+      >
+        <div className="tp-studio-brand-block">
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div>
+              <div className="tp-studio-brand-eyebrow">PUBLISHING ATELIER</div>
+              <h1 className="tp-studio-brand-title">The Tinted Pass</h1>
+              <div className="tp-studio-brand-sub">Editorial CMS · D1 Connected</div>
+            </div>
             <button
-              type="submit"
-              className="journey-dossier-btn"
-              style={{ width: "100%", justifyContent: "center", borderRadius: "8px", padding: "10px" }}
+              type="button"
+              className="tp-studio-mobile-menu-btn"
+              style={{ width: "34px", height: "34px" }}
+              onClick={() => setIsMobileNavOpen(false)}
+              aria-label="Close navigation menu"
             >
-              Authenticate &amp; Open Studio
+              <X size={16} />
             </button>
-          </form>
-
-          <div style={{ marginTop: "16px", textAlign: "center" }}>
-            <Link to="/" style={{ color: "#7fe2ff", fontSize: "11px", textDecoration: "none" }}>
-              ← Return to Public Website
-            </Link>
           </div>
         </div>
+
+        <nav className="tp-studio-nav-scroll">
+          {groups.map((group) => (
+            <div key={group}>
+              <div className="tp-studio-nav-group-label">{group}</div>
+              {NAV_ITEMS.filter((item) => item.group === group).map((item) => {
+                const Icon = item.icon;
+                const active = activeNav === item.id;
+                let badge = null;
+                if (item.id === "enquiries" && enquiriesSummary.total > 0) {
+                  badge = enquiriesSummary.new > 0 ? `${enquiriesSummary.new} new` : enquiriesSummary.total;
+                } else if (item.id === "media") {
+                  badge = `${configuredSlotCount}/${assetSlots.length}`;
+                } else if (item.id === "sketchbook") {
+                  badge = "5";
+                }
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleNavigate(item.id)}
+                    className={`tp-studio-nav-item ${active ? "active" : ""}`}
+                  >
+                    <span className="tp-studio-nav-item-main">
+                      <Icon size={16} />
+                      <span>{item.label}</span>
+                    </span>
+                    {badge !== null && <span className="tp-studio-nav-badge">{badge}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <div className="tp-studio-sidebar-footer">
+          <div className="tp-studio-admin-chip" title="Verified Administrator Session">
+            <span className="tp-studio-admin-role">Verified Administrator</span>
+            <span className="tp-studio-admin-email">{admin?.name || admin?.email}</span>
+          </div>
+
+          <div className="tp-studio-footer-links">
+            <Link to="/" target="_blank" className="tp-btn tp-btn-ghost" style={{ fontSize: "12px" }}>
+              <ExternalLink size={13} />
+              View Site
+            </Link>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="tp-btn tp-btn-danger"
+              style={{ minHeight: "32px", padding: "4px 10px", fontSize: "12px" }}
+            >
+              <LogOut size={13} />
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Workspace Area */}
+      <div className="tp-studio-main">
+        {/* Sticky Top Header */}
+        <header className="tp-studio-topbar">
+          <div className="tp-studio-topbar-left">
+            <button
+              type="button"
+              className="tp-studio-mobile-menu-btn"
+              onClick={() => setIsMobileNavOpen(true)}
+              aria-label="Open studio navigation"
+            >
+              <Menu size={18} />
+            </button>
+            <div>
+              <h2 className="tp-studio-page-heading">{PAGE_TITLES[activeNav] || "Studio"}</h2>
+              <div className="tp-studio-status-row" style={{ marginTop: "4px" }}>
+                <span className={`tp-pill ${backendStatus.backendConnected ? "success" : "danger"}`}>
+                  {backendStatus.backendConnected ? "Backend Connected" : "Worker Offline"}
+                </span>
+                {(activeNav === "sketchbook" ? hasUnsavedSketchbookChanges : hasUnsavedChanges) && (
+                  <span className="tp-pill warning">Unsaved Changes</span>
+                )}
+                {!(activeNav === "sketchbook" ? hasUnsavedSketchbookChanges : hasUnsavedChanges) &&
+                  (activeNav === "sketchbook" ? hasUnpublishedSketchbookChanges : hasUnpublishedChanges) && (
+                    <span className="tp-pill warning">Unpublished Draft</span>
+                  )}
+              </div>
+            </div>
+          </div>
+
+          <div className="tp-studio-topbar-actions desktop-only">
+            <button
+              type="button"
+              className="tp-btn"
+              disabled={
+                activeNav === "sketchbook"
+                  ? isSavingSketchbook || isPublishingSketchbook
+                  : isSavingDraft || isPublishing
+              }
+              onClick={() =>
+                activeNav === "sketchbook" ? handleSaveSketchbookDraft() : handleSaveDraft()
+              }
+            >
+              <Save size={14} />
+              {(activeNav === "sketchbook" ? isSavingSketchbook : isSavingDraft)
+                ? "Saving..."
+                : "Save Draft"}
+            </button>
+            <button type="button" className="tp-btn" onClick={() => setIsPreviewOpen(true)}>
+              <Eye size={14} />
+              Preview Draft
+            </button>
+            <button
+              type="button"
+              className="tp-btn tp-btn-accent"
+              disabled={
+                activeNav === "sketchbook"
+                  ? isPublishingSketchbook || isSavingSketchbook
+                  : isPublishing || isSavingDraft
+              }
+              onClick={activeNav === "sketchbook" ? handlePublishSketchbook : handlePublish}
+            >
+              <Send size={14} />
+              {(activeNav === "sketchbook" ? isPublishingSketchbook : isPublishing)
+                ? "Publishing..."
+                : (activeNav === "sketchbook" ? hasUnsavedSketchbookChanges : hasUnsavedChanges)
+                ? "Save & Publish"
+                : "Publish"}
+            </button>
+          </div>
+        </header>
+
+        {/* Scrollable Workspace Content */}
+        <main className="tp-studio-content">
+          {!recoveryWarningDismissed && (
+            <div
+              className="tp-notice-banner warning"
+              role="alert"
+              style={{
+                background: "var(--studio-amber-bg)",
+                borderColor: "#fde68a",
+                color: "var(--studio-amber)",
+                justifyContent: "space-between",
+                gap: "12px",
+                flexWrap: "wrap",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "8px", flex: "1 1 320px" }}>
+                <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+                <span>
+                  <strong>One-Time Recovery Codes Not Confirmed:</strong> You reloaded or navigated away before
+                  confirming your backup codes. Initial codes are shown only once—if you did not save them,
+                  regenerate a new set in Website Settings.
+                </span>
+              </div>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="tp-btn"
+                  onClick={() => handleNavigate("settings")}
+                >
+                  Open Website Settings
+                </button>
+                <button
+                  type="button"
+                  className="tp-btn tp-btn-ghost"
+                  onClick={async () => {
+                    await acknowledgeAdminRecoveryCodes();
+                    setRecoveryWarningDismissed(true);
+                  }}
+                >
+                  I Saved Them (Dismiss)
+                </button>
+              </div>
+            </div>
+          )}
+
+          {notice && (
+            <div className={`tp-notice-banner ${notice.tone || "success"}`} role="status">
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <CheckCircle2 size={16} />
+                <span>{notice.text}</span>
+              </div>
+              <button
+                type="button"
+                className="tp-btn tp-btn-ghost"
+                onClick={() => setNotice(null)}
+                aria-label="Dismiss notification"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+
+          {activeNav === "dashboard" && (
+            <AdminDashboard
+              admin={admin}
+              content={draftContent}
+              enquiries={recentEnquiries}
+              enquiriesSummary={enquiriesSummary}
+              backendStatus={backendStatus}
+              draftMeta={draftMeta}
+              publishedMeta={publishedMeta}
+              mediaSummary={mediaState.summary}
+              hasUnsavedChanges={hasUnsavedChanges}
+              hasUnpublishedChanges={hasUnpublishedChanges}
+              legacyImport={legacyImport}
+              isImportingLegacy={isImportingLegacy}
+              onImportLegacyDraft={handleImportLegacyDraft}
+              onDismissLegacyImport={() => setLegacyDismissed(true)}
+              onNavigate={handleNavigate}
+              onOpenPreview={() => setIsPreviewOpen(true)}
+              onRefreshBackend={() => loadWorkspaceData(null, { preserveDirtyDraft: hasUnsavedChanges })}
+            />
+          )}
+
+          {activeNav === "content" && (
+            <WebsiteContentEditor
+              activeSection={contentSection}
+              onSelectSection={setContentSection}
+              content={draftContent}
+              hasUnsavedChanges={hasUnsavedChanges}
+              isSavingDraft={isSavingDraft}
+              updateFullContent={updateDraftFields}
+              updateAsset={updateDraftAsset}
+              resetAsset={resetDraftAsset}
+              onSaveDraft={() => handleSaveDraft()}
+              triggerNotice={triggerNotice}
+            />
+          )}
+
+          {activeNav === "sketchbook" && (
+            <SketchbookStudio
+              content={publicSiteContent}
+              sketchbookDraft={sketchbookDraft}
+              setSketchbookDraft={setSketchbookDraft}
+              draftMeta={sketchbookDraftMeta}
+              publishedMeta={sketchbookPublishedMeta}
+              hasUnsavedChanges={hasUnsavedSketchbookChanges}
+              hasUnpublishedChanges={hasUnpublishedSketchbookChanges}
+              isSavingDraft={isSavingSketchbook}
+              isPublishing={isPublishingSketchbook}
+              isLoadingSketchbook={isLoadingD1}
+              onSaveDraft={handleSaveSketchbookDraft}
+              onPublish={handlePublishSketchbook}
+              mediaAssets={mediaState.assets}
+              backendStatus={backendStatus}
+              triggerNotice={triggerNotice}
+            />
+          )}
+
+          {activeNav === "media" && (
+            <MediaLibrary
+              content={draftContent}
+              mediaAssets={mediaState.assets}
+              mediaSummary={mediaState.summary}
+              mediaLoading={mediaState.loading}
+              mediaError={mediaState.error}
+              onRefreshMedia={() => refreshMediaLibrary()}
+              updateAsset={updateDraftAsset}
+              resetAsset={resetDraftAsset}
+              triggerNotice={triggerNotice}
+              onSessionInvalidated={onSessionInvalidated}
+            />
+          )}
+
+          {activeNav === "enquiries" && (
+            <EnquiriesPanel
+              legacyEnquiries={legacyEnquiries}
+              backendStatus={backendStatus}
+              onSummaryChange={handleEnquirySummaryChange}
+              onSessionInvalidated={onSessionInvalidated}
+              triggerNotice={triggerNotice}
+            />
+          )}
+
+          {activeNav === "settings" && (
+            <WebsiteSettings
+              content={draftContent}
+              hasUnsavedChanges={hasUnsavedChanges}
+              isSavingDraft={isSavingDraft}
+              updateDraftFields={updateDraftFields}
+              onSaveDraft={() => handleSaveDraft()}
+              triggerNotice={triggerNotice}
+              onMfaDisabled={(msg) => onSessionInvalidated?.(msg)}
+            />
+          )}
+        </main>
+
+        {/* Persistent Mobile Action Bar */}
+        <div className="tp-mobile-bottom-bar">
+          <button
+            type="button"
+            className="tp-btn tp-btn-primary"
+            disabled={
+              activeNav === "sketchbook"
+                ? isSavingSketchbook || isPublishingSketchbook
+                : isSavingDraft || isPublishing
+            }
+            onClick={() =>
+              activeNav === "sketchbook" ? handleSaveSketchbookDraft() : handleSaveDraft()
+            }
+          >
+            <Save size={14} />
+            {(activeNav === "sketchbook" ? isSavingSketchbook : isSavingDraft)
+              ? "Saving..."
+              : "Save Draft"}
+          </button>
+          <button type="button" className="tp-btn" onClick={() => setIsPreviewOpen(true)}>
+            <Eye size={14} />
+            Preview
+          </button>
+          <button
+            type="button"
+            className="tp-btn tp-btn-accent"
+            disabled={
+              activeNav === "sketchbook"
+                ? isPublishingSketchbook || isSavingSketchbook
+                : isPublishing || isSavingDraft
+            }
+            onClick={activeNav === "sketchbook" ? handlePublishSketchbook : handlePublish}
+          >
+            <Send size={14} />
+            {(activeNav === "sketchbook" ? isPublishingSketchbook : isPublishing)
+              ? "Publishing..."
+              : "Publish"}
+          </button>
+        </div>
+
+        {/* Unsaved Sketchbook Navigation Warning Modal */}
+        {pendingNavTarget && (
+          <div className="tp-modal-backdrop" role="dialog" aria-modal="true" aria-label="Unsaved Sketchbook Changes">
+            <div className="tp-modal-sheet" style={{ maxWidth: "460px" }}>
+              <div className="tp-modal-header">
+                <div>
+                  <div className="tp-studio-brand-eyebrow" style={{ color: "var(--studio-amber)" }}>
+                    UNSAVED WORK WARNING
+                  </div>
+                  <h3 className="tp-card-title" style={{ fontSize: "19px" }}>
+                    Leave Sketchbook Without Saving?
+                  </h3>
+                </div>
+              </div>
+              <div className="tp-modal-body" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                <p className="tp-card-desc" style={{ margin: 0 }}>
+                  You have unsaved changes in your Five-Book Sketchbook draft. Save them to D1
+                  before switching sections, or discard your local unsaved edits.
+                </p>
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="tp-btn tp-btn-primary"
+                    onClick={async () => {
+                      const saved = await handleSaveSketchbookDraft();
+                      if (saved.ok) executeNavigation(pendingNavTarget);
+                    }}
+                  >
+                    Save Draft &amp; Continue
+                  </button>
+                  <button
+                    type="button"
+                    className="tp-btn tp-btn-danger"
+                    onClick={() => {
+                      if (savedServerSketchbookJson) {
+                        try {
+                          setSketchbookDraft(JSON.parse(savedServerSketchbookJson));
+                        } catch {
+                          // ignore parse fallback
+                        }
+                      }
+                      executeNavigation(pendingNavTarget);
+                    }}
+                  >
+                    Discard Changes
+                  </button>
+                  <button
+                    type="button"
+                    className="tp-btn"
+                    onClick={() => setPendingNavTarget(null)}
+                  >
+                    Stay Here
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Editorial Draft Preview Sheet (Inspects Current Draft vs Published) */}
+      {isPreviewOpen && (
+        <div className="tp-modal-backdrop" role="dialog" aria-modal="true" aria-label="Draft Preview">
+          <div className="tp-modal-sheet">
+            <div className="tp-modal-header">
+              <div>
+                <div className="tp-studio-brand-eyebrow">
+                  DRAFT PREVIEW · D1 Draft v{draftMeta.version || 0} (vs Published v
+                  {publishedMeta.version || 0})
+                </div>
+                <h3 className="tp-card-title">Pending Draft Preview</h3>
+              </div>
+              <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                <Link to="/" target="_blank" className="tp-btn">
+                  <ExternalLink size={14} />
+                  Open Public Site
+                </Link>
+                <button
+                  type="button"
+                  className="tp-btn"
+                  onClick={() => setIsPreviewOpen(false)}
+                  aria-label="Close preview"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            <div className="tp-modal-body">
+              <div
+                style={{
+                  padding: "12px 14px",
+                  borderRadius: "9px",
+                  background: hasUnpublishedChanges ? "var(--studio-amber-bg)" : "var(--studio-emerald-bg)",
+                  border: `1px solid ${hasUnpublishedChanges ? "#fde68a" : "#a7f3d0"}`,
+                  fontSize: "12.5px",
+                  color: hasUnpublishedChanges ? "var(--studio-amber)" : "var(--studio-emerald)",
+                }}
+              >
+                {hasUnpublishedChanges
+                  ? "This preview reflects your current Draft content. Click Publish to make these changes visible on the public website."
+                  : "This Draft matches the currently Published version on the public website."}
+              </div>
+
+              <div className="tp-card" style={{ background: "var(--studio-surface-soft)" }}>
+                <div className="tp-field-hint">HOMEPAGE · {draftContent.seasonalLabel}</div>
+                <h4 style={{ fontFamily: "var(--font-serif)", fontSize: "22px", margin: "6px 0" }}>
+                  {draftContent.heroHeading}
+                </h4>
+                <p style={{ fontSize: "13px", color: "var(--studio-ink-muted)", margin: 0 }}>
+                  {draftContent.heroParagraph}
+                </p>
+              </div>
+
+              <div className="tp-card" style={{ background: "var(--studio-surface-soft)" }}>
+                <div className="tp-field-hint">PHILOSOPHY THESIS</div>
+                <h4 style={{ fontFamily: "var(--font-serif)", fontSize: "20px", margin: "6px 0" }}>
+                  {draftContent.philosophyHeadline}
+                </h4>
+                <p style={{ fontSize: "13px", color: "var(--studio-ink-muted)", margin: 0 }}>
+                  {draftContent.philosophyIntro}
+                </p>
+              </div>
+
+              <div className="tp-card" style={{ background: "var(--studio-surface-soft)" }}>
+                <div className="tp-field-hint">
+                  JOURNEYS ({(draftContent.expeditions || []).length}) &amp; EXPLORE LADAKH
+                </div>
+                <div style={{ fontSize: "13px", marginTop: "6px", lineHeight: 1.6 }}>
+                  <strong>Journey Heading:</strong> {draftContent.journeyHeading}
+                  <br />
+                  <strong>Explore Heading:</strong> {draftContent.exploreHeading}
+                </div>
+              </div>
+
+              <div className="tp-card" style={{ background: "var(--studio-surface-soft)" }}>
+                <div className="tp-field-hint">STUDIO CONTACT DETAILS</div>
+                <div style={{ fontSize: "13px", lineHeight: 1.7, marginTop: "6px" }}>
+                  <strong>Email:</strong> {draftContent.contactEmail}
+                  <br />
+                  <strong>Phone:</strong> {draftContent.contactPhone}
+                  <br />
+                  <strong>WhatsApp:</strong> {draftContent.whatsappNumber}
+                  <br />
+                  <strong>Address:</strong> {draftContent.contactAddress}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function Admin() {
+  const [authState, setAuthState] = useState({
+    status: "checking",
+    admin: null,
+    message: "",
+  });
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [isSubmittingLogin, setIsSubmittingLogin] = useState(false);
+  const [loginError, setLoginError] = useState("");
+
+  // Strictly transient in-memory MFA state (never stored in browser storage or cookies)
+  const [mfaChallengeToken, setMfaChallengeToken] = useState("");
+  const [mfaEnrollmentToken, setMfaEnrollmentToken] = useState("");
+  const [mfaBootstrapCode, setMfaBootstrapCode] = useState("");
+  const [mfaEnrollSetup, setMfaEnrollSetup] = useState(null);
+  const [mfaCodeInput, setMfaCodeInput] = useState("");
+  const [useRecoveryMode, setUseRecoveryMode] = useState(false);
+  const [mfaRecoveryCodes, setMfaRecoveryCodes] = useState([]);
+  const [pendingRecoveryAdmin, setPendingRecoveryAdmin] = useState(null);
+  const [copiedKeyOrCodes, setCopiedKeyOrCodes] = useState("");
+
+  const clearTransientMfaState = useCallback(() => {
+    setMfaChallengeToken("");
+    setMfaEnrollmentToken("");
+    setMfaBootstrapCode("");
+    setMfaEnrollSetup(null);
+    setMfaCodeInput("");
+    setUseRecoveryMode(false);
+    setMfaRecoveryCodes([]);
+    setPendingRecoveryAdmin(null);
+    setCopiedKeyOrCodes("");
+  }, []);
+
+  // In-memory only: never persisted to localStorage or sessionStorage
+  const hadSessionRef = useRef(false);
+  const signedOutLocallyRef = useRef(false);
+
+  const verifySession = useCallback(async (signal = null) => {
+    clearLegacyClientAuthState();
+
+    if (signedOutLocallyRef.current) {
+      setAuthState({
+        status: "unauthenticated",
+        admin: null,
+        message: "You have signed out of this studio session.",
+      });
+      return;
+    }
+
+    setAuthState((prev) => ({
+      status: "checking",
+      admin: prev.status === "authenticated" ? prev.admin : null,
+      message: "",
+    }));
+
+    const result = await checkAdminSession({
+      hadSession: hadSessionRef.current,
+      signal,
+    });
+
+    if (result.status === "aborted") {
+      return;
+    }
+
+    if (result.status === "authenticated") {
+      hadSessionRef.current = true;
+      setLoginPassword("");
+      setLoginError("");
+    } else if (result.status === "unauthorized" || result.status === "unauthenticated") {
+      hadSessionRef.current = false;
+    }
+
+    setAuthState(result);
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    verifySession(controller.signal);
+    return () => controller.abort();
+  }, [verifySession]);
+
+  // Re-verify session when returning to the tab so expired sessions are caught promptly
+  useEffect(() => {
+    if (authState.status !== "authenticated") return;
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        verifySession();
+      }
+    };
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    return () => {
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+    };
+  }, [authState.status, verifySession]);
+
+  // Warn before accidentally closing/reloading while one-time recovery codes are displayed
+  useEffect(() => {
+    if (authState.status !== "mfa_recovery_confirm") return;
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [authState.status]);
+
+  const handleLoginSubmit = async (e) => {
+    e.preventDefault();
+    if (isSubmittingLogin) return;
+
+    const trimmedEmail = loginEmail.trim();
+    const submittedPassword = loginPassword;
+
+    if (!trimmedEmail || !submittedPassword) {
+      setLoginError("Please enter both your administrator email and password.");
+      return;
+    }
+
+    signedOutLocallyRef.current = false;
+    setIsSubmittingLogin(true);
+    setLoginError("");
+    setLoginPassword("");
+    clearTransientMfaState();
+
+    const result = await loginAdmin({
+      email: trimmedEmail,
+      password: submittedPassword,
+    });
+
+    if (result.status === "aborted") {
+      setIsSubmittingLogin(false);
+      return;
+    }
+
+    if (result.ok && result.status === "mfa_enrollment_required" && result.enrollmentToken) {
+      setIsSubmittingLogin(false);
+      setMfaEnrollmentToken(result.enrollmentToken);
+      setMfaBootstrapCode("");
+      setMfaEnrollSetup(null);
+      setAuthState({
+        status: "mfa_enrollment",
+        admin: null,
+        message: "",
+      });
+      return;
+    }
+
+    setIsSubmittingLogin(false);
+
+    if (result.ok && result.status === "mfa_challenge_required" && result.challengeToken) {
+      setMfaChallengeToken(result.challengeToken);
+      setAuthState({
+        status: "mfa_challenge",
+        admin: null,
+        message: "",
+      });
+      return;
+    }
+
+    hadSessionRef.current = false;
+    setLoginError(result.message || "Invalid email or password.");
+  };
+
+  const handleMfaChallengeSubmit = async (e) => {
+    e.preventDefault();
+    if (isSubmittingLogin || !mfaChallengeToken) return;
+    const submittedCode = mfaCodeInput.trim();
+    if (!submittedCode) {
+      setLoginError(
+        useRecoveryMode
+          ? "Enter one of your single-use recovery codes."
+          : "Enter the 6-digit code from your authenticator app."
+      );
+      return;
+    }
+
+    setIsSubmittingLogin(true);
+    setLoginError("");
+    setMfaCodeInput("");
+
+    const res = await verifyAdminMfaChallenge({
+      challengeToken: mfaChallengeToken,
+      code: submittedCode,
+    });
+    setIsSubmittingLogin(false);
+
+    if (res.ok && res.status === "authenticated" && res.admin) {
+      clearTransientMfaState();
+      hadSessionRef.current = true;
+      setAuthState({
+        status: "authenticated",
+        admin: res.admin,
+        message: "",
+      });
+      return;
+    }
+
+    if (res.status === "challenge_expired") {
+      clearTransientMfaState();
+      setAuthState({
+        status: "unauthenticated",
+        admin: null,
+        message: "",
+      });
+    }
+    setLoginError(res.message || "Invalid verification code.");
+  };
+
+  const handleMfaBootstrapStartSubmit = async (e) => {
+    e.preventDefault();
+    if (isSubmittingLogin || !mfaEnrollmentToken) return;
+    const submittedBootstrap = mfaBootstrapCode.trim();
+    if (!submittedBootstrap) {
+      setLoginError("Enter the one-time MFA bootstrap authorization code.");
+      return;
+    }
+
+    setIsSubmittingLogin(true);
+    setLoginError("");
+
+    const setup = await startAdminMfaEnrollment({
+      enrollmentToken: mfaEnrollmentToken,
+      bootstrapCode: submittedBootstrap,
+    });
+    setIsSubmittingLogin(false);
+
+    if (setup.ok) {
+      setMfaEnrollSetup(setup);
+      return;
+    }
+
+    setMfaBootstrapCode("");
+    if (setup.status === "challenge_expired") {
+      clearTransientMfaState();
+      setAuthState({ status: "unauthenticated", admin: null, message: "" });
+    }
+    setLoginError(setup.message || "Invalid bootstrap authorization code.");
+  };
+
+  const handleMfaEnrollVerifySubmit = async (e) => {
+    e.preventDefault();
+    if (isSubmittingLogin || !mfaEnrollmentToken) return;
+    const submittedCode = mfaCodeInput.trim();
+    if (!submittedCode) {
+      setLoginError("Enter the 6-digit code displayed in your authenticator app.");
+      return;
+    }
+
+    setIsSubmittingLogin(true);
+    setLoginError("");
+    setMfaCodeInput("");
+
+    const res = await completeAdminMfaEnrollment({
+      enrollmentToken: mfaEnrollmentToken,
+      bootstrapCode: mfaBootstrapCode,
+      code: submittedCode,
+    });
+    setIsSubmittingLogin(false);
+
+    if (res.ok && res.status === "authenticated" && res.admin) {
+      // Wipe enrollment secret/QR/bootstrap immediately from browser memory before showing recovery codes once
+      setMfaEnrollmentToken("");
+      setMfaBootstrapCode("");
+      setMfaEnrollSetup(null);
+      setMfaCodeInput("");
+      hadSessionRef.current = true;
+      setMfaRecoveryCodes(res.recoveryCodes || []);
+      setPendingRecoveryAdmin(res.admin);
+      setAuthState({
+        status: "mfa_recovery_confirm",
+        admin: null,
+        message: "",
+      });
+      return;
+    }
+
+    if (res.status === "challenge_expired") {
+      clearTransientMfaState();
+      setAuthState({
+        status: "unauthenticated",
+        admin: null,
+        message: "",
+      });
+    }
+    setLoginError(res.message || "Invalid 6-digit code. Check your authenticator clock and retry.");
+  };
+
+  const handleConfirmRecoverySaved = async () => {
+    if (!pendingRecoveryAdmin) return;
+    await acknowledgeAdminRecoveryCodes();
+    const verifiedAdmin = { ...pendingRecoveryAdmin, recoveryCodesAcknowledged: true };
+    clearTransientMfaState();
+    setAuthState({
+      status: "authenticated",
+      admin: verifiedAdmin,
+      message: "",
+    });
+  };
+
+  const handleSignOut = async () => {
+    clearLegacyClientAuthState();
+    clearTransientMfaState();
+    hadSessionRef.current = false;
+    signedOutLocallyRef.current = true;
+    setLoginPassword("");
+    setLoginError("");
+    await logoutAdmin();
+    setAuthState({
+      status: "unauthenticated",
+      admin: null,
+      message: "You have signed out of the studio session.",
+    });
+  };
+
+  const handleSessionInvalidated = useCallback((msg) => {
+    clearTransientMfaState();
+    hadSessionRef.current = false;
+    setLoginPassword("");
+    setLoginError("");
+    setAuthState({
+      status: "expired",
+      admin: null,
+      message: msg || "Your administrator session has expired. Please sign in again.",
+    });
+  }, [clearTransientMfaState]);
+
+  if (authState.status === "authenticated" && authState.admin) {
+    return (
+      <AdminStudioWorkspace
+        admin={authState.admin}
+        onSignOut={handleSignOut}
+        onSessionInvalidated={handleSessionInvalidated}
+      />
     );
   }
 
-  const currentAssets = content.assets || defaultAssetConfig;
+  const renderLoginForm = () => (
+    <form className="tp-studio-login-form" onSubmit={handleLoginSubmit} noValidate>
+      <div className="tp-studio-login-field">
+        <label className="tp-studio-login-label" htmlFor="tp-admin-email">
+          Administrator Email
+        </label>
+        <input
+          id="tp-admin-email"
+          type="email"
+          autoComplete="username"
+          value={loginEmail}
+          onChange={(e) => setLoginEmail(e.target.value)}
+          placeholder="Administrator email"
+          className="tp-studio-login-input"
+          disabled={isSubmittingLogin}
+          required
+        />
+      </div>
 
-  return (
-    <div className="admin-viewport-wrapper">
-      {/* Top Bar */}
-      <header className="admin-top-bar">
-        <div className="admin-brand-title">
-          <img src="/figma/tp-easel-white.png" alt="" style={{ height: "24px" }} />
-          <span>THE TINTED PASS · ATELIER CMS</span>
-        </div>
-
-        <nav className="admin-nav-tabs">
+      <div className="tp-studio-login-field">
+        <label className="tp-studio-login-label" htmlFor="tp-admin-password">
+          Password
+        </label>
+        <div className="tp-studio-password-wrap">
+          <input
+            id="tp-admin-password"
+            type={showPassword ? "text" : "password"}
+            autoComplete="current-password"
+            value={loginPassword}
+            onChange={(e) => setLoginPassword(e.target.value)}
+            placeholder="Enter password"
+            className="tp-studio-login-input"
+            style={{ paddingRight: "42px" }}
+            disabled={isSubmittingLogin}
+            required
+          />
           <button
             type="button"
-            className={`admin-tab-btn ${activeTab === "assets" ? "active" : ""}`}
-            onClick={() => setActiveTab("assets")}
+            className="tp-studio-password-toggle"
+            onClick={() => setShowPassword((prev) => !prev)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            tabIndex={0}
           >
-            <ImageIcon size={14} style={{ display: "inline", marginRight: "6px" }} />
-            Image Assets
-          </button>
-          <button
-            type="button"
-            className={`admin-tab-btn ${activeTab === "content" ? "active" : ""}`}
-            onClick={() => setActiveTab("content")}
-          >
-            <FileText size={14} style={{ display: "inline", marginRight: "6px" }} />
-            Headings &amp; Text
-          </button>
-          <button
-            type="button"
-            className={`admin-tab-btn ${activeTab === "enquiries" ? "active" : ""}`}
-            onClick={() => setActiveTab("enquiries")}
-          >
-            <Inbox size={14} style={{ display: "inline", marginRight: "6px" }} />
-            Enquiries ({enquiries.length})
-          </button>
-          <button
-            type="button"
-            className={`admin-tab-btn ${activeTab === "sketchbook" ? "active" : ""}`}
-            onClick={() => setActiveTab("sketchbook")}
-          >
-            <BookOpen size={14} style={{ display: "inline", marginRight: "6px" }} />
-            3D Sketchbook
-          </button>
-        </nav>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <Link to="/" target="_blank" style={{ color: "#7fe2ff", fontSize: "11.5px", textDecoration: "none" }}>
-            View Live Site ↗
-          </Link>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="admin-tab-btn"
-            style={{ color: "#ef4444" }}
-          >
-            <LogOut size={14} style={{ display: "inline", marginRight: "4px" }} />
-            Sign Out
+            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
           </button>
         </div>
-      </header>
+      </div>
 
-      {/* Notification Toast */}
-      {saveSuccessMsg && (
-        <div style={{ background: "#10b981", color: "#ffffff", padding: "8px 24px", fontSize: "12px", display: "flex", alignItems: "center", gap: "8px" }}>
-          <CheckCircle2 size={16} />
-          {saveSuccessMsg}
+      {loginError && (
+        <div className="tp-studio-login-error" role="alert">
+          {loginError}
         </div>
       )}
 
-      {/* Main Admin Workspace */}
-      <div className="admin-workspace-scroll">
-        {/* TAB 1: IMAGE ASSET CONFIGURATION & UPLOADS */}
-        {activeTab === "assets" && (
-          <div>
-            <div className="admin-card-panel">
-              <h2 className="admin-panel-title">
-                Image Slots &amp; Solid-Colour Placeholders Manager
-              </h2>
-              <p style={{ color: "#94a3b8", fontSize: "12px", marginBottom: "16px", lineHeight: 1.5 }}>
-                Requirement 4 compliance: Strictly solid-colour placeholders are displayed across the website by default. When you are ready to insert original photographs, maps, or illustrations, upload them below to replace any placeholder while preserving exact dimensions and layout.
-              </p>
-
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: "16px" }}>
-                {Object.keys(currentAssets).map((slotId) => {
-                  const slot = currentAssets[slotId];
-                  const hasCustom = !!slot?.src;
-
-                  return (
-                    <div
-                      key={slotId}
-                      style={{
-                        background: "#0b1320",
-                        border: "1px solid #243550",
-                        borderRadius: "10px",
-                        padding: "14px",
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: "10px"
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-                        <span style={{ fontFamily: "var(--font-sans)", fontSize: "12px", fontWeight: 700, color: "#ffffff" }}>
-                          {slot?.title || slotId}
-                        </span>
-                        <span style={{ fontFamily: "var(--font-mono)", fontSize: "9.5px", color: "#7fe2ff" }}>
-                          {slot?.page}
-                        </span>
-                      </div>
-
-                      {/* Preview Box */}
-                      <div
-                        style={{
-                          height: "120px",
-                          borderRadius: "8px",
-                          overflow: "hidden",
-                          background: slot?.placeholderColor || "#adefea",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          position: "relative"
-                        }}
-                      >
-                        {hasCustom ? (
-                          <img
-                            src={slot.src}
-                            alt=""
-                            style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                          />
-                        ) : (
-                          <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "#1e293b", background: "rgba(255,255,255,0.7)", padding: "4px 8px", borderRadius: "4px" }}>
-                            Solid Placeholder: {slot?.placeholderColor}
-                          </span>
-                        )}
-                      </div>
-
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
-                        <label
-                          style={{
-                            background: "rgba(255,255,255,0.1)",
-                            color: "#ffffff",
-                            padding: "6px 12px",
-                            borderRadius: "6px",
-                            fontSize: "11px",
-                            cursor: "pointer",
-                            textAlign: "center",
-                            flex: 1
-                          }}
-                        >
-                          Upload Custom Image
-                          <input
-                            type="file"
-                            accept="image/*"
-                            style={{ display: "none" }}
-                            onChange={(e) => handleFileUpload(slotId, e.target.files[0])}
-                          />
-                        </label>
-
-                        {hasCustom && (
-                          <button
-                            type="button"
-                            onClick={() => resetAsset(slotId)}
-                            style={{
-                              background: "#ef4444",
-                              color: "#ffffff",
-                              border: "none",
-                              padding: "6px 10px",
-                              borderRadius: "6px",
-                              fontSize: "11px",
-                              cursor: "pointer"
-                            }}
-                            title="Revert to Solid Placeholder"
-                          >
-                            <RotateCcw size={12} style={{ display: "inline", marginRight: "4px" }} />
-                            Revert
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+      <button
+        type="submit"
+        className="tp-btn tp-btn-primary"
+        style={{ width: "100%", minHeight: "42px" }}
+        disabled={isSubmittingLogin}
+      >
+        {isSubmittingLogin ? (
+          <>
+            <Loader2 size={15} style={{ animation: "spin 1s linear infinite" }} />
+            Signing In…
+          </>
+        ) : (
+          "Sign In to Publishing Studio"
         )}
+      </button>
+    </form>
+  );
 
-        {/* TAB 2: HEADINGS & CONTENT EDITOR */}
-        {activeTab === "content" && (
-          <div>
-            <div className="admin-card-panel">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-                <h2 className="admin-panel-title" style={{ margin: 0 }}>
-                  Website Headings &amp; Descriptive Content
-                </h2>
-                <button
-                  type="button"
-                  className="journey-dossier-btn"
-                  onClick={handleSaveSettings}
-                  style={{ display: "flex", alignItems: "center", gap: "6px" }}
-                >
-                  <Save size={14} />
-                  Save &amp; Publish All Changes
-                </button>
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px" }}>
-                <div>
-                  <label style={{ fontSize: "11px", color: "#94a3b8", display: "block", marginBottom: "4px" }}>
-                    Seasonal Header Label
-                  </label>
-                  <input
-                    type="text"
-                    className="contact-input-field"
-                    value={settings.seasonalLabel}
-                    onChange={(e) => setSettings({ ...settings, seasonalLabel: e.target.value })}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: "11px", color: "#94a3b8", display: "block", marginBottom: "4px" }}>
-                    Bottom Geographical Information Strip
-                  </label>
-                  <input
-                    type="text"
-                    className="contact-input-field"
-                    value={settings.geoStrip}
-                    onChange={(e) => setSettings({ ...settings, geoStrip: e.target.value })}
-                  />
-                </div>
-
-                <div style={{ gridColumn: "span 2" }}>
-                  <label style={{ fontSize: "11px", color: "#94a3b8", display: "block", marginBottom: "4px" }}>
-                    Page 01 — Home Main Heading
-                  </label>
-                  <input
-                    type="text"
-                    className="contact-input-field"
-                    value={settings.heroHeading}
-                    onChange={(e) => setSettings({ ...settings, heroHeading: e.target.value })}
-                  />
-                </div>
-
-                <div style={{ gridColumn: "span 2" }}>
-                  <label style={{ fontSize: "11px", color: "#94a3b8", display: "block", marginBottom: "4px" }}>
-                    Page 01 — Home Paragraph Description
-                  </label>
-                  <textarea
-                    className="contact-textarea-field"
-                    style={{ height: "64px" }}
-                    value={settings.heroParagraph}
-                    onChange={(e) => setSettings({ ...settings, heroParagraph: e.target.value })}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: "11px", color: "#94a3b8", display: "block", marginBottom: "4px" }}>
-                    Page 02 — Philosophy Heading
-                  </label>
-                  <input
-                    type="text"
-                    className="contact-input-field"
-                    value={settings.philosophyHeadline}
-                    onChange={(e) => setSettings({ ...settings, philosophyHeadline: e.target.value })}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ fontSize: "11px", color: "#94a3b8", display: "block", marginBottom: "4px" }}>
-                    Page 02 — Manifesto Header
-                  </label>
-                  <input
-                    type="text"
-                    className="contact-input-field"
-                    value={settings.manifestoHeading}
-                    onChange={(e) => setSettings({ ...settings, manifestoHeading: e.target.value })}
-                  />
-                </div>
-
-                <div style={{ gridColumn: "span 2" }}>
-                  <label style={{ fontSize: "11px", color: "#94a3b8", display: "block", marginBottom: "4px" }}>
-                    Page 02 — The Manifesto Body Text
-                  </label>
-                  <textarea
-                    className="contact-textarea-field"
-                    style={{ height: "64px" }}
-                    value={settings.manifestoBody}
-                    onChange={(e) => setSettings({ ...settings, manifestoBody: e.target.value })}
-                  />
-                </div>
-
-                <div style={{ gridColumn: "span 2" }}>
-                  <label style={{ fontSize: "11px", color: "#94a3b8", display: "block", marginBottom: "4px" }}>
-                    Page 03 — Journey Main Heading
-                  </label>
-                  <input
-                    type="text"
-                    className="contact-input-field"
-                    value={settings.journeyHeading}
-                    onChange={(e) => setSettings({ ...settings, journeyHeading: e.target.value })}
-                  />
-                </div>
-
-                <div style={{ gridColumn: "span 2" }}>
-                  <label style={{ fontSize: "11px", color: "#94a3b8", display: "block", marginBottom: "4px" }}>
-                    Page 04 — Explore Ladakh Heading
-                  </label>
-                  <input
-                    type="text"
-                    className="contact-input-field"
-                    value={settings.exploreHeading}
-                    onChange={(e) => setSettings({ ...settings, exploreHeading: e.target.value })}
-                  />
-                </div>
-              </div>
-            </div>
+  const renderStatusCard = () => {
+    if (authState.status === "checking") {
+      return (
+        <>
+          <div className="tp-studio-auth-icon">
+            <Loader2 size={22} style={{ animation: "spin 1s linear infinite" }} />
           </div>
-        )}
+          <div className="tp-studio-auth-kicker">THE TINTED PASS · ATELIER CMS</div>
+          <h1 className="tp-studio-auth-title">Publishing Studio</h1>
+          <p className="tp-studio-auth-copy">Verifying administrator session…</p>
+          <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+        </>
+      );
+    }
 
-        {/* TAB 3: ENQUIRIES MANAGER */}
-        {activeTab === "enquiries" && (
-          <div className="admin-card-panel">
-            <h2 className="admin-panel-title">
-              Atelier Enquiries Received ({enquiries.length})
-            </h2>
+    if (authState.status === "unauthorized") {
+      return (
+        <>
+          <div className="tp-studio-auth-icon" style={{ color: "var(--studio-crimson)" }}>
+            <ShieldAlert size={22} />
+          </div>
+          <div className="tp-studio-auth-kicker">ACCESS RESTRICTED</div>
+          <h1 className="tp-studio-auth-title">Access Denied</h1>
+          <p className="tp-studio-auth-copy">
+            {authState.message ||
+              "Your account is not authorized to administer The Tinted Pass."}
+          </p>
+          {renderLoginForm()}
+        </>
+      );
+    }
 
-            {enquiries.length === 0 ? (
-              <p style={{ color: "#94a3b8", fontSize: "12px" }}>No enquiries received yet.</p>
-            ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                {enquiries.map((enq) => (
-                  <div
-                    key={enq.id}
-                    style={{
-                      background: "#0b1320",
-                      border: "1px solid #243550",
-                      borderRadius: "8px",
-                      padding: "14px",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "flex-start"
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "4px" }}>
-                        <span style={{ fontSize: "14px", fontWeight: 700, color: "#ffffff" }}>
-                          {enq.name}
-                        </span>
-                        <span style={{ fontSize: "11px", color: "#7fe2ff" }}>
-                          {enq.email} · {enq.phone}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: "10px",
-                            fontFamily: "var(--font-mono)",
-                            padding: "2px 6px",
-                            borderRadius: "4px",
-                            background: enq.status === "new" ? "#3d30fa" : "#10b981",
-                            color: "#ffffff"
-                          }}
-                        >
-                          {enq.status}
-                        </span>
-                      </div>
+    if (authState.status === "expired") {
+      return (
+        <>
+          <div className="tp-studio-auth-icon" style={{ color: "var(--studio-amber)" }}>
+            <Clock size={22} />
+          </div>
+          <div className="tp-studio-auth-kicker">SESSION TIMED OUT</div>
+          <h1 className="tp-studio-auth-title">Session Expired</h1>
+          <p className="tp-studio-auth-copy">
+            {authState.message ||
+              "Your administrator session has expired. Sign in again to resume managing the website."}
+          </p>
+          {renderLoginForm()}
+        </>
+      );
+    }
 
-                      <div style={{ fontSize: "12px", color: "#e2e8f0", margin: "4px 0" }}>
-                        <strong>Expedition:</strong> {enq.expedition} · <strong>Season:</strong> {enq.travelPeriod} · <strong>Cohort:</strong> {enq.participants}
-                      </div>
+    if (authState.status === "mfa_enrollment" && !mfaEnrollSetup) {
+      return (
+        <>
+          <div className="tp-studio-auth-icon" style={{ color: "var(--studio-earth)" }}>
+            <KeyRound size={22} />
+          </div>
+          <div className="tp-studio-auth-kicker">STEP 2 OF 2 · INITIAL BOOTSTRAP GATE</div>
+          <h1 className="tp-studio-auth-title">Authorize MFA Setup</h1>
+          <p className="tp-studio-auth-copy">
+            Two-factor authentication is not enrolled yet. Enter your one-time administrator setup
+            authorization code to generate your authenticator QR setup.
+          </p>
 
-                      {enq.message && (
-                        <p style={{ fontSize: "11px", color: "#94a3b8", fontStyle: "italic", marginTop: "4px" }}>
-                          “{enq.message}”
-                        </p>
-                      )}
-                    </div>
+          <form className="tp-studio-login-form" onSubmit={handleMfaBootstrapStartSubmit} noValidate>
+            <div className="tp-studio-login-field">
+              <label className="tp-studio-login-label" htmlFor="tp-mfa-bootstrap-code">
+                One-Time Bootstrap Authorization Code
+              </label>
+              <input
+                id="tp-mfa-bootstrap-code"
+                type="password"
+                autoComplete="off"
+                value={mfaBootstrapCode}
+                onChange={(e) => setMfaBootstrapCode(e.target.value)}
+                placeholder="Enter server bootstrap code"
+                className="tp-studio-login-input"
+                disabled={isSubmittingLogin}
+                autoFocus
+                required
+              />
+            </div>
 
-                    <div style={{ display: "flex", gap: "8px" }}>
-                      {enq.status === "new" && (
-                        <button
-                          type="button"
-                          onClick={() => updateEnquiryStatus(enq.id, "contacted")}
-                          style={{
-                            background: "rgba(255,255,255,0.1)",
-                            color: "#ffffff",
-                            border: "none",
-                            borderRadius: "6px",
-                            padding: "4px 10px",
-                            fontSize: "11px",
-                            cursor: "pointer"
-                          }}
-                        >
-                          Mark Contacted
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => deleteEnquiry(enq.id)}
-                        style={{
-                          background: "transparent",
-                          color: "#ef4444",
-                          border: "none",
-                          cursor: "pointer"
-                        }}
-                        title="Delete Enquiry"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+            {loginError && (
+              <div className="tp-studio-login-error" role="alert">
+                {loginError}
               </div>
             )}
-          </div>
-        )}
 
-        {/* TAB 4: 3D SKETCHBOOK FOLIO CMS */}
-        {activeTab === "sketchbook" && (
-          <SketchbookAdmin triggerNotice={triggerNotice} />
-        )}
+            <button
+              type="submit"
+              className="tp-btn tp-btn-primary"
+              style={{ width: "100%", minHeight: "42px" }}
+              disabled={isSubmittingLogin}
+            >
+              {isSubmittingLogin ? "Authorizing…" : "Continue to Authenticator QR"}
+            </button>
+
+            <button
+              type="button"
+              className="tp-btn"
+              style={{ width: "100%" }}
+              onClick={() => {
+                clearTransientMfaState();
+                setLoginError("");
+                setAuthState({ status: "unauthenticated", admin: null, message: "" });
+              }}
+            >
+              Cancel Sign-In
+            </button>
+          </form>
+        </>
+      );
+    }
+
+    if (authState.status === "mfa_enrollment" && mfaEnrollSetup) {
+      return (
+        <>
+          <div className="tp-studio-auth-icon" style={{ color: "var(--studio-earth)" }}>
+            <ShieldCheck size={22} />
+          </div>
+          <div className="tp-studio-auth-kicker">STEP 2 OF 2 · AUTHENTICATOR SETUP</div>
+          <h1 className="tp-studio-auth-title">Enroll Two-Factor Auth</h1>
+          <p className="tp-studio-auth-copy">
+            Scan this QR code with Google Authenticator, Microsoft Authenticator, or a compatible TOTP app,
+            then enter the 6-digit code below to activate MFA.
+          </p>
+
+          <div className="tp-studio-mfa-box">
+            <img
+              src={`data:image/svg+xml;utf8,${encodeURIComponent(mfaEnrollSetup.qrSvg)}`}
+              alt="Authenticator QR code"
+              className="tp-studio-mfa-qr"
+            />
+            <div className="tp-studio-mfa-key-row">
+              <span className="tp-studio-login-label">Manual Setup Key</span>
+              <code className="tp-studio-mfa-key-code" aria-label="Manual authenticator setup key">
+                {mfaEnrollSetup.manualEntryKey}
+              </code>
+              <button
+                type="button"
+                className="tp-btn"
+                style={{ alignSelf: "center", fontSize: "12px" }}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(mfaEnrollSetup.manualEntryKey.replace(/\s+/g, ""));
+                    setCopiedKeyOrCodes("key");
+                  } catch {
+                    // ignore clipboard restrictions
+                  }
+                }}
+              >
+                {copiedKeyOrCodes === "key" ? <Check size={13} /> : <Copy size={13} />}
+                {copiedKeyOrCodes === "key" ? "Copied Setup Key" : "Copy Setup Key"}
+              </button>
+            </div>
+          </div>
+
+          <form className="tp-studio-login-form" onSubmit={handleMfaEnrollVerifySubmit} noValidate>
+            <div className="tp-studio-login-field">
+              <label className="tp-studio-login-label" htmlFor="tp-mfa-enroll-code">
+                6-Digit Authenticator Code
+              </label>
+              <input
+                id="tp-mfa-enroll-code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={12}
+                value={mfaCodeInput}
+                onChange={(e) => setMfaCodeInput(e.target.value)}
+                placeholder="123456"
+                className="tp-studio-login-input"
+                style={{ textAlign: "center", letterSpacing: "0.22em", fontWeight: 600 }}
+                disabled={isSubmittingLogin}
+                autoFocus
+                required
+              />
+            </div>
+
+            {loginError && (
+              <div className="tp-studio-login-error" role="alert">
+                {loginError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="tp-btn tp-btn-primary"
+              style={{ width: "100%", minHeight: "42px" }}
+              disabled={isSubmittingLogin}
+            >
+              {isSubmittingLogin ? "Verifying Code…" : "Verify & Activate MFA"}
+            </button>
+
+            <button
+              type="button"
+              className="tp-btn"
+              style={{ width: "100%" }}
+              onClick={() => {
+                clearTransientMfaState();
+                setLoginError("");
+                setAuthState({ status: "unauthenticated", admin: null, message: "" });
+              }}
+            >
+              Cancel Sign-In
+            </button>
+          </form>
+        </>
+      );
+    }
+
+    if (authState.status === "mfa_recovery_confirm") {
+      return (
+        <>
+          <div className="tp-studio-auth-icon" style={{ color: "var(--studio-emerald)" }}>
+            <KeyRound size={22} />
+          </div>
+          <div className="tp-studio-auth-kicker">MFA ENABLED · BACKUP ACCESS</div>
+          <h1 className="tp-studio-auth-title">Save Recovery Codes</h1>
+          <p className="tp-studio-auth-copy">
+            Store these 10 single-use recovery codes securely. They are shown <strong>only once</strong> and let
+            you regain access if you ever lose your authenticator device.
+          </p>
+
+          <div className="tp-studio-recovery-grid" aria-label="One-time recovery codes">
+            {mfaRecoveryCodes.map((code) => (
+              <div key={code} className="tp-studio-recovery-code">
+                {code}
+              </div>
+            ))}
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginTop: "12px" }}>
+            <button
+              type="button"
+              className="tp-btn"
+              style={{ width: "100%" }}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(mfaRecoveryCodes.join("\n"));
+                  setCopiedKeyOrCodes("codes");
+                } catch {
+                  // ignore clipboard restrictions
+                }
+              }}
+            >
+              {copiedKeyOrCodes === "codes" ? <Check size={14} /> : <Copy size={14} />}
+              {copiedKeyOrCodes === "codes" ? "Copied 10 Recovery Codes" : "Copy All Recovery Codes"}
+            </button>
+            <button
+              type="button"
+              className="tp-btn tp-btn-primary"
+              style={{ width: "100%", minHeight: "42px" }}
+              onClick={handleConfirmRecoverySaved}
+            >
+              I Have Saved My Codes — Enter Studio
+            </button>
+          </div>
+        </>
+      );
+    }
+
+    if (authState.status === "mfa_challenge") {
+      return (
+        <>
+          <div className="tp-studio-auth-icon" style={{ color: "var(--studio-earth)" }}>
+            <ShieldCheck size={22} />
+          </div>
+          <div className="tp-studio-auth-kicker">STEP 2 OF 2 · TWO-FACTOR VERIFICATION</div>
+          <h1 className="tp-studio-auth-title">Authenticator Verification</h1>
+          <p className="tp-studio-auth-copy">
+            {useRecoveryMode
+              ? "Enter an unused 12-character single-use recovery code."
+              : "Open your authenticator app and enter the current 6-digit verification code."}
+          </p>
+
+          <form className="tp-studio-login-form" onSubmit={handleMfaChallengeSubmit} noValidate>
+            <div className="tp-studio-login-field">
+              <label className="tp-studio-login-label" htmlFor="tp-mfa-code">
+                {useRecoveryMode ? "Single-Use Recovery Code" : "6-Digit Authenticator Code"}
+              </label>
+              <input
+                id="tp-mfa-code"
+                type="text"
+                inputMode={useRecoveryMode ? "text" : "numeric"}
+                autoComplete="one-time-code"
+                maxLength={24}
+                value={mfaCodeInput}
+                onChange={(e) => setMfaCodeInput(e.target.value)}
+                placeholder={useRecoveryMode ? "XXXX-XXXX-XXXX" : "123456"}
+                className="tp-studio-login-input"
+                style={{ textAlign: "center", letterSpacing: useRecoveryMode ? "0.1em" : "0.22em", fontWeight: 600 }}
+                disabled={isSubmittingLogin}
+                autoFocus
+                required
+              />
+            </div>
+
+            {loginError && (
+              <div className="tp-studio-login-error" role="alert">
+                {loginError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="tp-btn tp-btn-primary"
+              style={{ width: "100%", minHeight: "42px" }}
+              disabled={isSubmittingLogin}
+            >
+              {isSubmittingLogin ? "Verifying…" : "Verify & Sign In"}
+            </button>
+
+            <div className="tp-studio-mfa-actions">
+              <button
+                type="button"
+                className="tp-btn tp-btn-ghost"
+                style={{ fontSize: "12.5px" }}
+                onClick={() => {
+                  setLoginError("");
+                  setMfaCodeInput("");
+                  setUseRecoveryMode((prev) => !prev);
+                }}
+              >
+                {useRecoveryMode ? "Use 6-digit authenticator code" : "Use a recovery code"}
+              </button>
+              <button
+                type="button"
+                className="tp-btn tp-btn-ghost"
+                style={{ fontSize: "12.5px" }}
+                onClick={() => {
+                  clearTransientMfaState();
+                  setLoginError("");
+                  setAuthState({ status: "unauthenticated", admin: null, message: "" });
+                }}
+              >
+                Back to Sign In
+              </button>
+            </div>
+          </form>
+        </>
+      );
+    }
+
+    if (authState.status === "network_error") {
+      return (
+        <>
+          <div className="tp-studio-auth-icon" style={{ color: "var(--studio-amber)" }}>
+            <AlertTriangle size={22} />
+          </div>
+          <div className="tp-studio-auth-kicker">BACKEND REACHABILITY</div>
+          <h1 className="tp-studio-auth-title">Service Unavailable</h1>
+          <p className="tp-studio-auth-copy">{authState.message}</p>
+          <button
+            type="button"
+            onClick={() => {
+              signedOutLocallyRef.current = false;
+              verifySession();
+            }}
+            className="tp-btn"
+            style={{ width: "100%", minHeight: "42px" }}
+          >
+            <RefreshCw size={14} />
+            Retry Session Check
+          </button>
+        </>
+      );
+    }
+
+    return (
+      <>
+        <div className="tp-studio-auth-icon">
+          <Lock size={22} />
+        </div>
+        <div className="tp-studio-auth-kicker">THE TINTED PASS · ATELIER CMS</div>
+        <h1 className="tp-studio-auth-title">Editorial Publishing Studio</h1>
+        <p className="tp-studio-auth-copy">
+          {authState.message ||
+            "Sign in with your administrator credentials to manage editorial copy, media assets, journeys, and the 5-book sketchbook."}
+        </p>
+        {renderLoginForm()}
+      </>
+    );
+  };
+
+  return (
+    <div className="tp-studio tp-studio-auth-shell">
+      <div className="tp-studio-auth-card">
+        {renderStatusCard()}
+        <div style={{ marginTop: "20px" }}>
+          <Link to="/" className="tp-btn tp-btn-ghost" style={{ fontSize: "12.5px" }}>
+            ← Return to Public Website
+          </Link>
+        </div>
       </div>
     </div>
   );

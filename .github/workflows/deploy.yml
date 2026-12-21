@@ -30,10 +30,9 @@ jobs:
       - name: Build website
         run: npm run build
         env:
-          VITE_WHATSAPP_NUMBER: ${{ vars.VITE_WHATSAPP_NUMBER || '919876543210' }}
-          VITE_CONTACT_EMAIL: ${{ vars.VITE_CONTACT_EMAIL || 'hello@thetintedpass.com' }}
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://api.thetintedpass.in' }}
+          VITE_WHATSAPP_NUMBER: ${{ vars.VITE_WHATSAPP_NUMBER || '917051490997' }}
+          VITE_CONTACT_EMAIL: ${{ vars.VITE_CONTACT_EMAIL || 'thetintedpass@gmail.com' }}
       - name: Support direct page links on GitHub Pages
         run: cp dist/index.html dist/404.html
       - name: Upload Pages artifact

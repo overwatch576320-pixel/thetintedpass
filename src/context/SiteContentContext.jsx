@@ -1,13 +1,263 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useRef } from "react";
+import { fetchPublishedContent, submitPublicEnquiry } from "../lib/publicApi";
 import { journeyItineraries, expeditionLandmarks, artisticPractices, fieldNotesJournal } from "../data/siteData";
 import { defaultAssetConfig } from "../data/assets";
 import { defaultSketchbookConfig } from "../data/defaultSketchbook";
-import { supabase } from "../lib";
+// Legacy Supabase client (src/lib.js) is retained temporarily until Stage 3G transition,
+// and disabled at runtime in Stage 3C so public traffic uses the Worker + D1 API exclusively.
+const supabase = null;
 
 const SiteContentContext = createContext(null);
 
 const STORAGE_KEY = "the_tinted_pass_recreation_content_v3";
 const ENQUIRIES_KEY = "the_tinted_pass_enquiries_v3";
+const PUBLIC_SNAPSHOT_KEY = "the_tinted_pass_published_snapshot_v1";
+
+const SAFE_TEXT_FIELDS = [
+  "seasonalLabel",
+  "geoStrip",
+  "headerWordmark",
+  "heroHeading",
+  "heroParagraph",
+  "philosophyHeadline",
+  "philosophyIntro",
+  "manifestoHeading",
+  "manifestoBody",
+  "journeyHeading",
+  "journeyIntro",
+  "exploreHeading",
+  "exploreIntro",
+  "artHeading",
+  "artIntro",
+  "contactHeading",
+  "contactIntro",
+  "contactEmail",
+  "contactPhone",
+  "whatsappNumber",
+  "instagramHandle",
+  "contactAddress"
+];
+
+const SAFE_ARRAY_FIELDS = ["expeditions", "landmarks", "artPractices", "journalEntries"];
+
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function isSafePublicUrl(value) {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
+  if (/^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return true;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:") return true;
+    if (
+      parsed.protocol === "http:" &&
+      typeof window !== "undefined" &&
+      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1") &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function pickNonEmptyString(incoming, fallback) {
+  return typeof incoming === "string" && incoming.trim().length > 0 ? incoming : fallback;
+}
+
+// Legacy starter-template contact values stored in older browser localStorage
+// snapshots should not override updated brand contact defaults.
+const LEGACY_EMAIL_HASH = 2054060914;
+const LEGACY_PHONE_HASHES = new Set([4005464630, 1377141300]);
+
+function fnv1a32(str) {
+  let hash = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function isLegacyStarterContactField(field, value) {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (field === "contactEmail") {
+    return fnv1a32(trimmed.toLowerCase()) === LEGACY_EMAIL_HASH;
+  }
+  if (field === "contactPhone" || field === "whatsappNumber" || field === "whatsappLink") {
+    const digits = trimmed.replace(/[^0-9]/g, "");
+    return LEGACY_PHONE_HASHES.has(fnv1a32(digits));
+  }
+  return false;
+}
+
+function mergeAssetSlots(baseAssets, incomingAssets) {
+  const safeIncoming = isPlainObject(incomingAssets) ? incomingAssets : {};
+  const merged = {};
+
+  for (const [slotId, defSlot] of Object.entries(baseAssets || {})) {
+    const incomingSlot = isPlainObject(safeIncoming[slotId]) ? safeIncoming[slotId] : null;
+    if (!incomingSlot) {
+      merged[slotId] = defSlot;
+      continue;
+    }
+    merged[slotId] = {
+      ...defSlot,
+      title: pickNonEmptyString(incomingSlot.title, defSlot.title),
+      page: pickNonEmptyString(incomingSlot.page, defSlot.page),
+      placeholderColor: pickNonEmptyString(incomingSlot.placeholderColor, defSlot.placeholderColor),
+      placeholderBorder: pickNonEmptyString(incomingSlot.placeholderBorder, defSlot.placeholderBorder),
+      borderRadius: pickNonEmptyString(incomingSlot.borderRadius, defSlot.borderRadius),
+      aspectRatio: pickNonEmptyString(incomingSlot.aspectRatio, defSlot.aspectRatio),
+      alt: pickNonEmptyString(incomingSlot.alt, defSlot.alt),
+      src: isSafePublicUrl(incomingSlot.src) ? incomingSlot.src.trim() : defSlot.src
+    };
+  }
+
+  for (const [slotId, slot] of Object.entries(safeIncoming)) {
+    if (merged[slotId] || !isPlainObject(slot)) continue;
+    merged[slotId] = {
+      ...slot,
+      src: isSafePublicUrl(slot.src) ? slot.src.trim() : null
+    };
+  }
+
+  return merged;
+}
+
+function sanitizeSketchbookBook(book) {
+  if (!isPlainObject(book)) return null;
+  const sanitized = { ...book };
+  for (const key of ["cover", "coverImage", "fallbackCover"]) {
+    if (sanitized[key] !== undefined && sanitized[key] !== null && !isSafePublicUrl(sanitized[key])) {
+      sanitized[key] = null;
+    }
+  }
+  if (Array.isArray(book.pages)) {
+    sanitized.pages = book.pages.map(sanitizeSketchbookPage).filter(Boolean);
+  }
+  return sanitized;
+}
+
+function sanitizeSketchbookPage(page) {
+  if (!isPlainObject(page)) return null;
+  const sanitized = { ...page };
+  for (const key of ["image", "imageUrl", "secondaryImage"]) {
+    if (sanitized[key] !== undefined && sanitized[key] !== null && !isSafePublicUrl(sanitized[key])) {
+      sanitized[key] = null;
+    }
+  }
+  if (Array.isArray(sanitized.additionalImages)) {
+    sanitized.additionalImages = sanitized.additionalImages.filter((item) => {
+      if (typeof item === "string") return isSafePublicUrl(item);
+      if (isPlainObject(item)) return !item.url || isSafePublicUrl(item.url);
+      return false;
+    });
+  }
+  return sanitized;
+}
+
+function mergeSketchbook(baseSketchbook, incomingSketchbook) {
+  const safeBase = baseSketchbook || defaultSketchbookConfig;
+  if (!isPlainObject(incomingSketchbook)) return safeBase;
+
+  const incomingPages = Array.isArray(incomingSketchbook.pages)
+    ? incomingSketchbook.pages.map(sanitizeSketchbookPage).filter(Boolean)
+    : null;
+
+  const incomingBooks = Array.isArray(incomingSketchbook.books)
+    ? incomingSketchbook.books.map(sanitizeSketchbookBook).filter(Boolean)
+    : null;
+
+  return {
+    ...safeBase,
+    enabled:
+      typeof incomingSketchbook.enabled === "boolean"
+        ? incomingSketchbook.enabled
+        : safeBase.enabled,
+    sectionEyebrow: pickNonEmptyString(incomingSketchbook.sectionEyebrow, safeBase.sectionEyebrow),
+    sectionHeading: pickNonEmptyString(incomingSketchbook.sectionHeading, safeBase.sectionHeading),
+    sectionIntro: pickNonEmptyString(incomingSketchbook.sectionIntro, safeBase.sectionIntro),
+    bookTitle: pickNonEmptyString(incomingSketchbook.bookTitle, safeBase.bookTitle),
+    bookSubtitle: pickNonEmptyString(incomingSketchbook.bookSubtitle, safeBase.bookSubtitle),
+    coverEyebrow: pickNonEmptyString(incomingSketchbook.coverEyebrow, safeBase.coverEyebrow),
+    coverColor: pickNonEmptyString(incomingSketchbook.coverColor, safeBase.coverColor),
+    coverImage: isSafePublicUrl(incomingSketchbook.coverImage)
+      ? incomingSketchbook.coverImage.trim()
+      : safeBase.coverImage,
+    ...(incomingBooks ? { books: incomingBooks } : {}),
+    pages: incomingPages && incomingPages.length > 0 ? incomingPages : safeBase.pages
+  };
+}
+
+function mergePublishedContent(baseContent, apiContent, apiSketchbook) {
+  const safeContent = isPlainObject(apiContent) ? apiContent : {};
+  const next = { ...baseContent };
+
+  for (const field of SAFE_TEXT_FIELDS) {
+    const incomingVal = safeContent[field];
+    next[field] = isLegacyStarterContactField(field, incomingVal)
+      ? baseContent[field]
+      : pickNonEmptyString(incomingVal, baseContent[field]);
+  }
+
+  if (
+    typeof safeContent.whatsappLink === "string" &&
+    safeContent.whatsappLink.trim().startsWith("https://") &&
+    !isLegacyStarterContactField("whatsappLink", safeContent.whatsappLink)
+  ) {
+    next.whatsappLink = safeContent.whatsappLink.trim();
+  }
+
+  for (const arrayField of SAFE_ARRAY_FIELDS) {
+    if (Array.isArray(safeContent[arrayField]) && safeContent[arrayField].length > 0) {
+      next[arrayField] = safeContent[arrayField];
+    }
+  }
+
+  next.assets = mergeAssetSlots(baseContent.assets, safeContent.assets);
+  next.sketchbook = mergeSketchbook(
+    baseContent.sketchbook,
+    isPlainObject(apiSketchbook) ? apiSketchbook : safeContent.sketchbook
+  );
+
+  return next;
+}
+
+function loadLegacyContentFallback(baseContent) {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return null;
+    const parsed = JSON.parse(saved);
+    if (!isPlainObject(parsed)) return null;
+    return mergePublishedContent(baseContent, parsed, parsed.sketchbook);
+  } catch (e) {
+    console.warn("Could not load stored content from localStorage:", e);
+    return null;
+  }
+}
+
+function loadPublicSnapshotFallback(baseContent) {
+  try {
+    const raw = localStorage.getItem(PUBLIC_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!isPlainObject(parsed) || !isPlainObject(parsed.content)) return null;
+    return mergePublishedContent(baseContent, parsed.content, parsed.sketchbook);
+  } catch {
+    return null;
+  }
+}
 
 const defaultContent = {
   // Global Header & Geo Strip
@@ -40,9 +290,9 @@ const defaultContent = {
   // Page 06 — Journey Contact
   contactHeading: "Begin Your Journey",
   contactIntro: "Every journey begins with an open conversation. Cohorts are strictly limited to 6 to 10 participants to preserve monastic intimacy and individual studio mentoring.",
-  contactEmail: "hello@thetintedpass.com",
-  contactPhone: "+91 98765 43210",
-  whatsappNumber: "+91 98765 43210",
+  contactEmail: "thetintedpass@gmail.com",
+  contactPhone: "+91 7051490997",
+  whatsappNumber: "+91 7051490997",
   instagramHandle: "@thetintedpass",
   contactAddress: "Old Town Heritage Precinct, Leh, Ladakh 194101",
 
@@ -59,66 +309,19 @@ const defaultContent = {
   sketchbook: defaultSketchbookConfig
 };
 
-const initialSampleEnquiries = [
-  {
-    id: "enq-sample-1",
-    name: "Eleanor Vance",
-    email: "eleanor.vance@atelier-london.org",
-    country: "United Kingdom",
-    phone: "+44 7700 900142",
-    expedition: "The Heartland Passage (13 Days)",
-    travelPeriod: "July 2026",
-    participants: "2 Participants",
-    artInterests: ["Watercolor", "Monastic Murals & History"],
-    message: "Interested in the 11th-century Alchi mural studies and spending time in the apricot orchards with watercolor blocks.",
-    status: "new",
-    createdAt: "2026-11-10T14:32:00.000Z"
-  },
-  {
-    id: "enq-sample-2",
-    name: "Marcus Aurel",
-    email: "m.aurel@zurich-studio.ch",
-    country: "Switzerland",
-    phone: "+41 79 123 4567",
-    expedition: "The Grand Traverse (15 Days)",
-    travelPeriod: "August 2026",
-    participants: "1 Participant",
-    artInterests: ["Field Sketching", "Mineral Pigments", "Photography"],
-    message: "Seeking to study high-altitude light across Hanle Dark Sky Reserve and the salt flats of Tso Kar.",
-    status: "contacted",
-    createdAt: "2026-11-08T09:15:00.000Z"
-  }
-];
-
 export function SiteContentProvider({ children }) {
+  const hasLegacySessionEditRef = useRef(false);
+  const pendingLegacyContentSaveRef = useRef(false);
+  const pendingLegacyEnquirySaveRef = useRef(false);
+  const latestFetchSeqRef = useRef(0);
+
   const [content, setContent] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        return {
-          ...defaultContent,
-          ...parsed,
-          sketchbook: {
-            ...defaultSketchbookConfig,
-            ...(parsed.sketchbook || {}),
-            coverImage: parsed.sketchbook?.coverImage || defaultSketchbookConfig.coverImage,
-            pages:
-              parsed.sketchbook?.pages && parsed.sketchbook.pages.length >= defaultSketchbookConfig.pages.length
-                ? parsed.sketchbook.pages
-                : defaultSketchbookConfig.pages
-          },
-          assets: Object.fromEntries(
-            Object.entries(defaultAssetConfig).map(([k, def]) => [
-              k,
-              { ...def, ...(parsed.assets?.[k] || {}), src: parsed.assets?.[k]?.src || def.src }
-            ])
-          )
-        };
-      }
-    } catch (e) {
-      console.warn("Could not load stored content from localStorage:", e);
-    }
+    const publicSnapshot = loadPublicSnapshotFallback(defaultContent);
+    if (publicSnapshot) return publicSnapshot;
+
+    const legacyContent = loadLegacyContentFallback(defaultContent);
+    if (legacyContent) return legacyContent;
+
     return defaultContent;
   });
 
@@ -131,54 +334,73 @@ export function SiteContentProvider({ children }) {
     } catch (e) {
       console.warn("Could not load stored enquiries from localStorage:", e);
     }
-    return initialSampleEnquiries;
+    return [];
   });
 
-  // Fetch Supabase data if configured
+  // Load published public content from the Worker + D1 backend in the background.
+  // Bundled defaults (or a cached public snapshot / legacy fallback) render immediately.
+  const applyPublishedFetchResult = (result, { allowLegacyOverride = false } = {}) => {
+    if (result.status !== "ok") {
+      return false;
+    }
+    if (!allowLegacyOverride && hasLegacySessionEditRef.current) {
+      return false;
+    }
+
+    if (result.content || result.sketchbook) {
+      try {
+        const snapshotPayload = JSON.stringify({
+          content: result.content || {},
+          sketchbook: result.sketchbook || null,
+          version: result.version || 1,
+          updatedAt: result.updatedAt || null
+        });
+        if (localStorage.getItem(PUBLIC_SNAPSHOT_KEY) !== snapshotPayload) {
+          localStorage.setItem(PUBLIC_SNAPSHOT_KEY, snapshotPayload);
+        }
+      } catch (e) {
+        console.warn("Could not cache public content snapshot:", e);
+      }
+    }
+
+    hasLegacySessionEditRef.current = false;
+    setContent(mergePublishedContent(defaultContent, result.content, result.sketchbook));
+    return true;
+  };
+
   useEffect(() => {
-    if (!supabase) return;
+    const controller = new AbortController();
+    const requestSeq = ++latestFetchSeqRef.current;
 
-    async function loadSupabaseContent() {
-      try {
-        const { data, error } = await supabase
-          .from("site_content")
-          .select("*")
-          .eq("id", "main_content")
-          .single();
-
-        if (data && !error) {
-          setContent((prev) => ({
-            ...prev,
-            ...data.content,
-            assets: { ...defaultAssetConfig, ...(data.content?.assets || {}) }
-          }));
-        }
-      } catch (err) {
-        console.warn("Supabase fetch failed (offline mode):", err);
+    async function syncPublishedContent() {
+      const result = await fetchPublishedContent({ signal: controller.signal });
+      if (controller.signal.aborted || requestSeq !== latestFetchSeqRef.current) {
+        return;
       }
+      applyPublishedFetchResult(result);
     }
 
-    async function loadSupabaseEnquiries() {
-      try {
-        const { data, error } = await supabase
-          .from("enquiries")
-          .select("*")
-          .order("created_at", { ascending: false });
+    syncPublishedContent();
 
-        if (data && !error && data.length > 0) {
-          setEnquiries(data);
-        }
-      } catch (err) {
-        console.warn("Supabase enquiries fetch failed (offline mode):", err);
-      }
-    }
-
-    loadSupabaseContent();
-    loadSupabaseEnquiries();
+    return () => {
+      controller.abort();
+    };
   }, []);
 
-  // Sync to localStorage
+  const refreshPublishedContent = async ({ signal } = {}) => {
+    const requestSeq = ++latestFetchSeqRef.current;
+    const result = await fetchPublishedContent({ signal, cacheMode: "reload" });
+    if (signal?.aborted || requestSeq !== latestFetchSeqRef.current) {
+      return false;
+    }
+    return applyPublishedFetchResult(result, { allowLegacyOverride: true });
+  };
+
+  // Only persist legacy CMS content key when a local CMS mutator explicitly runs
+  // (so public D1 loads never overwrite preserved user-created localStorage content).
   useEffect(() => {
+    if (!pendingLegacyContentSaveRef.current) return;
+    pendingLegacyContentSaveRef.current = false;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(content));
     } catch (e) {
@@ -187,6 +409,8 @@ export function SiteContentProvider({ children }) {
   }, [content]);
 
   useEffect(() => {
+    if (!pendingLegacyEnquirySaveRef.current) return;
+    pendingLegacyEnquirySaveRef.current = false;
     try {
       localStorage.setItem(ENQUIRIES_KEY, JSON.stringify(enquiries));
     } catch (e) {
@@ -196,6 +420,8 @@ export function SiteContentProvider({ children }) {
 
   // Methods
   const updateContentItem = (key, value) => {
+    pendingLegacyContentSaveRef.current = true;
+    hasLegacySessionEditRef.current = true;
     setContent((prev) => {
       const updated = { ...prev, [key]: value };
       if (supabase) {
@@ -209,6 +435,8 @@ export function SiteContentProvider({ children }) {
   };
 
   const updateAsset = (slotId, newConfig) => {
+    pendingLegacyContentSaveRef.current = true;
+    hasLegacySessionEditRef.current = true;
     setContent((prev) => {
       const currentAssets = prev.assets || defaultAssetConfig;
       const updatedSlot = { ...(currentAssets[slotId] || defaultAssetConfig[slotId] || {}), ...newConfig };
@@ -230,6 +458,8 @@ export function SiteContentProvider({ children }) {
   };
 
   const resetAsset = (slotId) => {
+    pendingLegacyContentSaveRef.current = true;
+    hasLegacySessionEditRef.current = true;
     setContent((prev) => {
       const currentAssets = prev.assets || defaultAssetConfig;
       const defaultSlot = defaultAssetConfig[slotId];
@@ -246,6 +476,8 @@ export function SiteContentProvider({ children }) {
   };
 
   const updateFullContent = (newContent) => {
+    pendingLegacyContentSaveRef.current = true;
+    hasLegacySessionEditRef.current = true;
     setContent((prev) => {
       const updated = { ...prev, ...newContent };
       if (supabase) {
@@ -268,41 +500,24 @@ export function SiteContentProvider({ children }) {
   };
 
   const addEnquiry = async (enquiryData) => {
-    const newEnquiry = {
-      id: "enq-" + Date.now(),
-      ...enquiryData,
-      status: "new",
-      createdAt: new Date().toISOString()
-    };
-
-    setEnquiries((prev) => [newEnquiry, ...prev]);
-
-    if (supabase) {
-      try {
-        await supabase.from("enquiries").insert([
-          {
-            name: newEnquiry.name,
-            email: newEnquiry.email,
-            phone: newEnquiry.phone,
-            country: newEnquiry.country,
-            expedition: newEnquiry.expedition,
-            travel_period: newEnquiry.travelPeriod,
-            participants: newEnquiry.participants,
-            art_interests: newEnquiry.artInterests,
-            message: newEnquiry.message,
-            status: "new",
-            created_at: newEnquiry.createdAt
-          }
-        ]);
-      } catch (err) {
-        console.warn("Supabase insert enquiry failed:", err);
-      }
+    const result = await submitPublicEnquiry(enquiryData);
+    if (!result.ok) {
+      throw new Error(
+        result.error ||
+          "We could not submit your enquiry right now. Please try again or reach out via WhatsApp."
+      );
     }
 
-    return newEnquiry;
+    return {
+      id: result.id || "enq-" + Date.now(),
+      ...enquiryData,
+      status: "new",
+      createdAt: result.createdAt || new Date().toISOString()
+    };
   };
 
   const updateEnquiryStatus = (id, newStatus) => {
+    pendingLegacyEnquirySaveRef.current = true;
     setEnquiries((prev) =>
       prev.map((item) => (item.id === id ? { ...item, status: newStatus } : item))
     );
@@ -312,6 +527,7 @@ export function SiteContentProvider({ children }) {
   };
 
   const deleteEnquiry = (id) => {
+    pendingLegacyEnquirySaveRef.current = true;
     setEnquiries((prev) => prev.filter((item) => item.id !== id));
     if (supabase) {
       supabase.from("enquiries").delete().eq("id", id).catch(console.error);
@@ -319,6 +535,8 @@ export function SiteContentProvider({ children }) {
   };
 
   const updateSketchbookSettings = (newSettings) => {
+    pendingLegacyContentSaveRef.current = true;
+    hasLegacySessionEditRef.current = true;
     setContent((prev) => {
       const currentBook = prev.sketchbook || defaultSketchbookConfig;
       const updated = {
@@ -339,6 +557,8 @@ export function SiteContentProvider({ children }) {
   };
 
   const updateSketchbookPages = (newPages) => {
+    pendingLegacyContentSaveRef.current = true;
+    hasLegacySessionEditRef.current = true;
     setContent((prev) => {
       const currentBook = prev.sketchbook || defaultSketchbookConfig;
       const updated = {
@@ -359,6 +579,8 @@ export function SiteContentProvider({ children }) {
   };
 
   const saveSketchbook = (newSketchbook) => {
+    pendingLegacyContentSaveRef.current = true;
+    hasLegacySessionEditRef.current = true;
     setContent((prev) => {
       const updated = {
         ...prev,
@@ -392,7 +614,8 @@ export function SiteContentProvider({ children }) {
         deleteEnquiry,
         updateSketchbookSettings,
         updateSketchbookPages,
-        saveSketchbook
+        saveSketchbook,
+        refreshPublishedContent
       }}
     >
       {children}
@@ -407,3 +630,5 @@ export function useSiteContent() {
   }
   return context;
 }
+
+export { defaultContent, mergePublishedContent };

@@ -3002,6 +3002,27 @@ body.mobile-menu-active {
 /* ==========================================================================
    INDIVIDUAL EXPEDITION DOSSIER PAGES (Fluid Transitions & Sharp Architecture)
    ========================================================================== */
+.contact-error-banner {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background-color: rgba(180, 35, 24, 0.08);
+  border: 1px solid rgba(180, 35, 24, 0.25);
+  color: #b42318;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.contact-honeypot-field {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
 .expedition-dossier-container {
   width: 100%;
   height: 100%;

@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
 export default defineConfig({
-  base: "./",
+  base: "/",
   plugins: [react()],
   server: {
     port: process.env.FIGMA ? Number(process.env.PORT) : 5173,
@@ -10,5 +10,11 @@ export default defineConfig({
       ? (process.env.FIGMA_DEV_SERVER_HOST || "0.0.0.0")
       : undefined,
     strictPort: Boolean(process.env.FIGMA),
+    proxy: {
+      "/api": {
+        target: "http://127.0.0.1:8787",
+        changeOrigin: false,
+      },
+    },
   },
 });

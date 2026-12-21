@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useSiteContent } from "../context/SiteContentContext";
 
 /**
@@ -10,6 +11,7 @@ import { useSiteContent } from "../context/SiteContentContext";
 export default function SolidPlaceholder({
   slotId,
   src = null,
+  fallbackSrc = null,
   style = {},
   className = "",
   badge = null,
@@ -23,7 +25,18 @@ export default function SolidPlaceholder({
   const bg = assetConfig?.placeholderColor || "#adefea";
   const radius = assetConfig?.borderRadius || "var(--radius-image)";
   const border = assetConfig?.placeholderBorder || "none";
-  const customSrc = src || assetConfig?.src;
+  const [failedSrcs, setFailedSrcs] = useState([]);
+
+  const candidates = [assetConfig?.src, src, fallbackSrc].filter(
+    (candidate, index, list) =>
+      typeof candidate === "string" && candidate.trim() !== "" && list.indexOf(candidate) === index
+  );
+
+  useEffect(() => {
+    setFailedSrcs([]);
+  }, [assetConfig?.src, src, fallbackSrc]);
+
+  const customSrc = candidates.find((candidate) => !failedSrcs.includes(candidate)) || null;
 
   if (customSrc) {
     return (
@@ -39,6 +52,9 @@ export default function SolidPlaceholder({
         <img
           src={customSrc}
           alt={assetConfig?.alt || "Expedition visual"}
+          onError={() => {
+            setFailedSrcs((prev) => (prev.includes(customSrc) ? prev : [...prev, customSrc]));
+          }}
           style={{
             position: "absolute",
             top: 0,

@@ -16,45 +16,114 @@ const WhatsAppIcon = ({ size = 16, className = "" }) => (
   </svg>
 );
 
-const WHATSAPP_LINK =
-  "https://wa.me/919876543210?text=Hello%20The%20Tinted%20Pass%2C%20I%20would%20like%20to%20enquire%20about%20your%20Ladakh%20journeys.";
+const DEFAULT_STUDIO_PHONE = "+91 7051490997";
+const DEFAULT_WHATSAPP_MESSAGE =
+  "Hello The Tinted Pass, I would like to enquire about your Ladakh journeys.";
+const DEFAULT_WHATSAPP_LINK = `https://wa.me/917051490997?text=${encodeURIComponent(
+  DEFAULT_WHATSAPP_MESSAGE
+)}`;
+const ALLOWED_WHATSAPP_HOSTS = new Set([
+  "wa.me",
+  "api.whatsapp.com",
+  "chat.whatsapp.com",
+  "www.whatsapp.com"
+]);
+
+function normalizePhoneLink(rawPhone) {
+  if (typeof rawPhone !== "string") return "";
+  const trimmed = rawPhone.trim();
+  const digits = trimmed.replace(/[^0-9]/g, "");
+  if (digits.length < 7 || digits.length > 15) return "";
+  return `${trimmed.startsWith("+") ? "+" : ""}${digits}`;
+}
+
+function resolveWhatsAppLink(content) {
+  const customLink = typeof content?.whatsappLink === "string" ? content.whatsappLink.trim() : "";
+  if (customLink) {
+    try {
+      const parsed = new URL(customLink);
+      if (parsed.protocol === "https:" && ALLOWED_WHATSAPP_HOSTS.has(parsed.hostname)) {
+        return parsed.toString();
+      }
+    } catch {
+      // Fall through to number-based link
+    }
+  }
+
+  const rawNumber =
+    (typeof content?.whatsappNumber === "string" && content.whatsappNumber.trim()) ||
+    (typeof content?.contactPhone === "string" && content.contactPhone.trim()) ||
+    "";
+  const digits = rawNumber.replace(/[^0-9]/g, "");
+  if (digits.length >= 7 && digits.length <= 15) {
+    return `https://wa.me/${digits}?text=${encodeURIComponent(DEFAULT_WHATSAPP_MESSAGE)}`;
+  }
+
+  return DEFAULT_WHATSAPP_LINK;
+}
+
+const INITIAL_FORM_STATE = {
+  name: "",
+  email: "",
+  phone: "",
+  country: "",
+  message: "",
+  website: ""
+};
 
 export default function Contact() {
   const { content, addEnquiry } = useSiteContent();
 
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    country: "",
-    message: ""
-  });
-
+  const [formData, setFormData] = useState(INITIAL_FORM_STATE);
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+
+  const updateField = (field, value) => {
+    if (submitError) {
+      setSubmitError("");
+    }
+    setFormData((prev) => ({ ...prev, [field]: value }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
+
+    setSubmitError("");
     setSubmitting(true);
     try {
       await addEnquiry({
-        name: formData.name,
-        email: formData.email,
-        phone: formData.phone,
-        country: formData.country,
-        message: formData.message
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        phone: formData.phone.trim(),
+        country: formData.country.trim(),
+        message: formData.message.trim(),
+        website: formData.website
       });
       setSubmitted(true);
     } catch (err) {
-      console.error(err);
+      setSubmitted(false);
+      setSubmitError(
+        err?.message ||
+          "We could not submit your enquiry right now. Please try again or contact us via email or WhatsApp."
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
-  const contactEmail = content.contactEmail || "hello@thetintedpass.com";
-  const contactPhone = content.contactPhone || "+91 98765 43210";
-  const cleanPhone = contactPhone.replace(/[^0-9+]/g, "");
+  const contactAddress =
+    (typeof content.contactAddress === "string" && content.contactAddress.trim()) ||
+    "Old Town Heritage Precinct, Leh, Ladakh 194101";
+  const contactEmail =
+    (typeof content.contactEmail === "string" && content.contactEmail.trim()) ||
+    "thetintedpass@gmail.com";
+  const contactPhone =
+    (typeof content.contactPhone === "string" && content.contactPhone.trim()) ||
+    DEFAULT_STUDIO_PHONE;
+  const cleanPhone = normalizePhoneLink(contactPhone) || "+917051490997";
+  const whatsappLink = resolveWhatsAppLink(content);
 
   return (
     <div className="contact-container">
@@ -71,15 +140,17 @@ export default function Contact() {
 
         {/* Mobile Fast Action Contact Bar */}
         <div className="contact-mobile-fast-actions">
-          <a
-            href={WHATSAPP_LINK}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mobile-action-pill whatsapp-pill"
-          >
-            <WhatsAppIcon size={16} />
-            <span>Chat on WhatsApp</span>
-          </a>
+          {whatsappLink && (
+            <a
+              href={whatsappLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mobile-action-pill whatsapp-pill"
+            >
+              <WhatsAppIcon size={16} />
+              <span>Chat on WhatsApp</span>
+            </a>
+          )}
           <a
             href={`mailto:${contactEmail}`}
             className="mobile-action-pill"
@@ -87,13 +158,15 @@ export default function Contact() {
             <Mail size={15} />
             <span>Email Dispatch</span>
           </a>
-          <a
-            href={`tel:${cleanPhone}`}
-            className="mobile-action-pill"
-          >
-            <Phone size={15} />
-            <span>Call Studio</span>
-          </a>
+          {cleanPhone && (
+            <a
+              href={`tel:${cleanPhone}`}
+              className="mobile-action-pill"
+            >
+              <Phone size={15} />
+              <span>Call Studio</span>
+            </a>
+          )}
         </div>
 
         {/* Coordinates List (Desktop and Mobile) */}
@@ -102,7 +175,7 @@ export default function Contact() {
             <span className="contact-coord-label">HERITAGE ATELIER PRECINCT</span>
             <span className="contact-coord-value">
               <MapPin size={13} style={{ display: "inline-block", verticalAlign: "middle", marginRight: "4px" }} />
-              {content.contactAddress || "Old Town Heritage Precinct, Leh, Ladakh 194101"}
+              {contactAddress}
             </span>
           </div>
 
@@ -117,28 +190,34 @@ export default function Contact() {
             </a>
           </div>
 
-          <div className="contact-coord-item">
-            <span className="contact-coord-label">STUDIO DIRECT &amp; WHATSAPP</span>
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "2px", flexWrap: "wrap" }}>
-              <a
-                href={`tel:${cleanPhone}`}
-                className="contact-coord-value contact-link-clickable"
-              >
-                <Phone size={13} style={{ display: "inline-block", verticalAlign: "middle", marginRight: "4px" }} />
-                {contactPhone}
-              </a>
-              <a
-                href={WHATSAPP_LINK}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="contact-coord-wa-link"
-                title="Direct chat on WhatsApp"
-              >
-                <WhatsAppIcon size={12} />
-                <span>Chat</span>
-              </a>
+          {(cleanPhone || whatsappLink) && (
+            <div className="contact-coord-item">
+              <span className="contact-coord-label">STUDIO DIRECT &amp; WHATSAPP</span>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "2px", flexWrap: "wrap" }}>
+                {cleanPhone && (
+                  <a
+                    href={`tel:${cleanPhone}`}
+                    className="contact-coord-value contact-link-clickable"
+                  >
+                    <Phone size={13} style={{ display: "inline-block", verticalAlign: "middle", marginRight: "4px" }} />
+                    {contactPhone}
+                  </a>
+                )}
+                {whatsappLink && (
+                  <a
+                    href={whatsappLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="contact-coord-wa-link"
+                    title="Direct chat on WhatsApp"
+                  >
+                    <WhatsAppIcon size={12} />
+                    <span>Chat</span>
+                  </a>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="contact-coord-item">
             <span className="contact-coord-label">CARTOGRAPHIC COORDINATES</span>
@@ -172,7 +251,8 @@ export default function Contact() {
               style={{ marginTop: "18px" }}
               onClick={() => {
                 setSubmitted(false);
-                setFormData({ name: "", email: "", phone: "", country: "", message: "" });
+                setSubmitError("");
+                setFormData(INITIAL_FORM_STATE);
               }}
             >
               Submit Another Enquiry
@@ -180,22 +260,36 @@ export default function Contact() {
           </div>
         ) : (
           <form className="contact-form-grid" onSubmit={handleSubmit}>
+            <input
+              type="text"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="contact-honeypot-field"
+              value={formData.website}
+              onChange={(e) => updateField("website", e.target.value)}
+            />
+
             <div className="contact-form-row">
               <input
                 type="text"
                 placeholder="Full Name *"
                 required
+                minLength={2}
+                maxLength={120}
                 className="contact-input-field"
                 value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                onChange={(e) => updateField("name", e.target.value)}
               />
               <input
                 type="email"
                 placeholder="Email Address *"
                 required
+                maxLength={254}
                 className="contact-input-field"
                 value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                onChange={(e) => updateField("email", e.target.value)}
               />
             </div>
 
@@ -203,14 +297,15 @@ export default function Contact() {
               <input
                 type="tel"
                 placeholder="Phone / WhatsApp Number"
+                maxLength={40}
                 className="contact-input-field"
                 value={formData.phone}
-                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                onChange={(e) => updateField("phone", e.target.value)}
               />
               <select
                 className="contact-select-field"
                 value={formData.country}
-                onChange={(e) => setFormData({ ...formData, country: e.target.value })}
+                onChange={(e) => updateField("country", e.target.value)}
               >
                 <option value="">Select Country of Residence</option>
                 {countries.map((c) => (
@@ -223,10 +318,17 @@ export default function Contact() {
 
             <textarea
               placeholder="Tell us what draws you to Ladakh or any specific questions..."
+              maxLength={3000}
               className="contact-textarea-field"
               value={formData.message}
-              onChange={(e) => setFormData({ ...formData, message: e.target.value })}
+              onChange={(e) => updateField("message", e.target.value)}
             />
+
+            {submitError && (
+              <div className="contact-error-banner" role="alert">
+                {submitError}
+              </div>
+            )}
 
             <div className="contact-action-row">
               <button
@@ -237,16 +339,18 @@ export default function Contact() {
                 {submitting ? "Transmitting..." : "SEND ENQUIRY  ↗"}
               </button>
 
-              <a
-                href={WHATSAPP_LINK}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="contact-whatsapp-btn"
-                title="Direct chat on WhatsApp"
-              >
-                <WhatsAppIcon size={16} />
-                <span>CHAT ON WHATSAPP</span>
-              </a>
+              {whatsappLink && (
+                <a
+                  href={whatsappLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="contact-whatsapp-btn"
+                  title="Direct chat on WhatsApp"
+                >
+                  <WhatsAppIcon size={16} />
+                  <span>CHAT ON WHATSAPP</span>
+                </a>
+              )}
             </div>
           </form>
         )}

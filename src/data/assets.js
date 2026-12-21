@@ -4,6 +4,7 @@
 // When actual client assets are provided later, they can be uploaded or specified in Admin CMS.
 
 import manifestoImage from "../assets/manifesto-ladakh-easel.jpg";
+import pleinAirImage from "../assets/plein-air-stillness-easel.jpg";
 
 export const defaultAssetConfig = {
   // Page 01 — Home: Landscape Placeholder
@@ -39,8 +40,8 @@ export const defaultAssetConfig = {
     placeholderBorder: "none",
     borderRadius: "8px",
     aspectRatio: "473 / 248",
-    src: null,
-    alt: "Plein air high-altitude painting slot"
+    src: pleinAirImage,
+    alt: "Plein air easel with watercolor study beside a mountain stream and grazing sheep in Ladakh"
   },
   philosophyPigments: {
     id: "philosophyPigments",

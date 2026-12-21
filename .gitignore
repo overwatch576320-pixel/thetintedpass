@@ -10,3 +10,8 @@ package/
 penpot-mcp/
 .penpot-mcp/
 *.tgz
+
+# Narrow rules for confirmed local-only workspace archives & temporary reference drops
+/The-Tinted-Pass-Current-Workspace.zip
+/extracted_brief/
+/kamchar_thankyou/

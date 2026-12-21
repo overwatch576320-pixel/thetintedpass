@@ -4,6 +4,7 @@ import SolidPlaceholder from "../components/SolidPlaceholder";
 import HorizontalScrollStrip from "../components/HorizontalScrollStrip";
 import useTouchSwipe from "../hooks/useTouchSwipe";
 import manifestoImage from "../assets/manifesto-ladakh-easel.jpg";
+import pleinAirImage from "../assets/plein-air-stillness-easel.jpg";
 
 const PHILOSOPHY_CHAPTERS = [
   {
@@ -33,6 +34,7 @@ const PHILOSOPHY_CHAPTERS = [
     title: "P  L  E  I  N    A  I  R    S  T  I  L  L  N  E  S  S",
     slotId: "philosophyPleinAir",
     slotLabel: "02 / PLEIN AIR STUDY",
+    image: pleinAirImage,
     excerpt:
       "At 4,000 metres, watercolour behaves with immediate urgency. The rapid evaporation in arid winds, the sharp solar ultraviolet light, and the freezing twilight demand intuitive, fearless brushwork.",
     essay:
@@ -152,7 +154,7 @@ export default function Philosophy() {
           >
             <SolidPlaceholder
               slotId={activeChapter.slotId}
-              src={activeChapter.image}
+              fallbackSrc={activeChapter.image || null}
               className="philosophy-image-slot"
             >
               <span className="philosophy-slot-tag">{activeChapter.slotLabel}</span>

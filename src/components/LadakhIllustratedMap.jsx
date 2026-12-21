@@ -14,7 +14,7 @@ const MAP_H = 896;
 
 // Uncropped custom artist illustration (1024x764 RGBA PNG, transparent background)
 // Anchored at the bottom-center of the artist's feet (pixel 546, 650) so the figure stands on the map coordinate.
-const ARTIST_MARKER_SRC = "./editorial/artist-easel-marker.png";
+const ARTIST_MARKER_SRC = "/editorial/artist-easel-marker.png";
 const ARTIST_NATURAL_W = 1024;
 const ARTIST_NATURAL_H = 764;
 const ARTIST_FEET_X_RATIO = 546 / ARTIST_NATURAL_W;
@@ -818,7 +818,7 @@ export default function LadakhIllustratedMap({
 
         {/* LAYER 1: Continuous Hand-Drawn Ladakh Watercolor Painting */}
         <image
-          href="./editorial/himalayan_landscape_painting_v2_1796665678063.jpg"
+          href="/editorial/himalayan_landscape_painting_v2_1796665678063.jpg"
           x="0"
           y="0"
           width={MAP_W}

@@ -236,7 +236,7 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
 
   // Swiper Coverflow initialization
   useEffect(() => {
-    if (!swiperRef.current) return;
+    if (!swiperRef.current || !Array.isArray(slides) || slides.length === 0) return;
 
     // Keep 2 books on each side of the center focal book across desktop widths
     const balanceDesktopFiveSlideOrder = (s) => {
@@ -305,7 +305,7 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
 
     const swiper = new Swiper(swiperRef.current, {
       effect: "coverflow",
-      loop: true,
+      loop: slides.length >= 3,
       grabCursor: true,
       centeredSlides: true,
       slidesPerView: "auto",

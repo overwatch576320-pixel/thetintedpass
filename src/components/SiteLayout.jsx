@@ -85,7 +85,7 @@ export default function SiteLayout({ children }) {
         {/* Brand Logo & Wordmark */}
         <Link to="/" className="site-brand" aria-label="The Tinted Pass Home">
           <img
-            src="./figma/tp-easel-white.png"
+            src="/figma/tp-easel-white.png"
             alt="The Tinted Pass Easel Emblem"
             className="site-brand-logo"
           />

@@ -1,0 +1,755 @@
+import { useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, RotateCcw, Save } from "lucide-react";
+
+const PAGE_SECTIONS = [
+  { id: "home", label: "01 Homepage" },
+  { id: "philosophy", label: "02 Philosophy" },
+  { id: "journeys", label: "03 Journeys" },
+  { id: "explore", label: "04 Explore Ladakh" },
+  { id: "contact", label: "05 Contact" },
+];
+
+function AssetSlotRow({ slot, updateAsset, resetAsset, triggerNotice }) {
+  const [urlDraft, setUrlDraft] = useState(slot?.src || "");
+  useEffect(() => {
+    setUrlDraft(slot?.src || "");
+  }, [slot?.src]);
+  if (!slot) return null;
+
+  return (
+    <div
+      style={{
+        border: "1px solid var(--studio-border)",
+        borderRadius: "10px",
+        padding: "12px",
+        background: "var(--studio-surface-soft)",
+        display: "flex",
+        flexDirection: "column",
+        gap: "10px",
+      }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+        <div>
+          <div style={{ fontSize: "13px", fontWeight: 600 }}>{slot.title}</div>
+          <div className="tp-field-hint">
+            Slot ID: {slot.id} · Ratio: {slot.aspectRatio}
+          </div>
+        </div>
+        {slot.src && (
+          <button
+            type="button"
+            className="tp-btn tp-btn-danger"
+            onClick={() => {
+              resetAsset(slot.id);
+              setUrlDraft("");
+              triggerNotice(`Reverted slot '${slot.title}' to default.`);
+            }}
+          >
+            <RotateCcw size={13} />
+            Revert
+          </button>
+        )}
+      </div>
+
+      <div className="tp-image-preview-frame" style={{ aspectRatio: "16 / 8", background: slot.placeholderColor }}>
+        {slot.src ? (
+          <img src={slot.src} alt={slot.alt || slot.title} />
+        ) : (
+          <span className="tp-pill">Placeholder ({slot.placeholderColor})</span>
+        )}
+      </div>
+
+      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+        <input
+          type="text"
+          className="tp-input"
+          style={{ flex: "1 1 200px" }}
+          placeholder="Paste ImageKit or HTTPS image URL..."
+          value={urlDraft}
+          onChange={(e) => setUrlDraft(e.target.value)}
+        />
+        <button
+          type="button"
+          className="tp-btn"
+          onClick={() => {
+            const candidate = urlDraft.trim();
+            if (candidate && !candidate.startsWith("https://") && !candidate.startsWith("/")) {
+              triggerNotice(
+                "Only https:// ImageKit URLs or uploads via Media Library are allowed.",
+                "error"
+              );
+              return;
+            }
+            updateAsset(slot.id, { src: candidate || null });
+            triggerNotice(`Updated image URL for '${slot.title}' in local draft.`);
+          }}
+        >
+          Apply Image
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function WebsiteContentEditor({
+  activeSection,
+  onSelectSection,
+  content,
+  hasUnsavedChanges,
+  isSavingDraft,
+  updateFullContent,
+  updateAsset,
+  resetAsset,
+  onSaveDraft,
+  triggerNotice,
+}) {
+  const [selectedExpIdx, setSelectedExpIdx] = useState(0);
+  const [selectedLandmarkIdx, setSelectedLandmarkIdx] = useState(0);
+
+  const expeditions = Array.isArray(content.expeditions) ? content.expeditions : [];
+  const landmarks = Array.isArray(content.landmarks) ? content.landmarks : [];
+  const assets = content.assets || {};
+
+  const currentExp = expeditions[selectedExpIdx] || expeditions[0] || null;
+  const currentLandmark = landmarks[selectedLandmarkIdx] || landmarks[0] || null;
+
+  const patchField = (key, value) => {
+    updateFullContent({ [key]: value });
+  };
+
+  const updateExpeditionField = (index, field, value) => {
+    const next = expeditions.map((exp, idx) => (idx === index ? { ...exp, [field]: value } : exp));
+    updateFullContent({ expeditions: next });
+  };
+
+  const moveExpedition = (index, direction) => {
+    const target = index + direction;
+    if (target < 0 || target >= expeditions.length) return;
+    const copy = [...expeditions];
+    [copy[index], copy[target]] = [copy[target], copy[index]];
+    updateFullContent({ expeditions: copy });
+    setSelectedExpIdx(target);
+    triggerNotice("Updated expedition card order in local draft.");
+  };
+
+  const updateLandmarkField = (index, field, value) => {
+    const next = landmarks.map((item, idx) => (idx === index ? { ...item, [field]: value } : item));
+    updateFullContent({ landmarks: next });
+  };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+      {/* Page Selector Pills */}
+      <div className="tp-subtabs" role="tablist" aria-label="Website Page Sections">
+        {PAGE_SECTIONS.map((sec) => (
+          <button
+            key={sec.id}
+            type="button"
+            role="tab"
+            aria-selected={activeSection === sec.id}
+            className={`tp-subtab-btn ${activeSection === sec.id ? "active" : ""}`}
+            onClick={() => onSelectSection(sec.id)}
+          >
+            {sec.label}
+          </button>
+        ))}
+      </div>
+
+      {/* 1. HOMEPAGE WORKSPACE */}
+      {activeSection === "home" && (
+        <div className="tp-split-workspace">
+          <section className="tp-card" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            <div className="tp-card-header" style={{ marginBottom: 0 }}>
+              <div>
+                <h2 className="tp-card-title">Homepage Editorial Content</h2>
+                <p className="tp-card-desc">
+                  Fields rendered directly by <code>Home.jsx</code> and the global frame.
+                </p>
+              </div>
+              <span className={`tp-pill ${hasUnsavedChanges ? "warning" : "neutral"}`}>
+                {hasUnsavedChanges ? "Unsaved Draft Changes" : "Synced with D1 Draft"}
+              </span>
+            </div>
+
+            <div className="tp-field-group">
+              <label className="tp-label">Hero Main Heading</label>
+              <span className="tp-field-hint">
+                Add a newline to customize custom two-line display breaks; single-line uses styled split.
+              </span>
+              <textarea
+                className="tp-textarea"
+                style={{ minHeight: "72px" }}
+                value={content.heroHeading || ""}
+                onChange={(e) => patchField("heroHeading", e.target.value)}
+              />
+            </div>
+
+            <div className="tp-field-group">
+              <label className="tp-label">Hero Introductory Paragraph</label>
+              <textarea
+                className="tp-textarea"
+                value={content.heroParagraph || ""}
+                onChange={(e) => patchField("heroParagraph", e.target.value)}
+              />
+            </div>
+
+            <div className="tp-grid-2">
+              <div className="tp-field-group">
+                <label className="tp-label">Top Seasonal Badge</label>
+                <input
+                  type="text"
+                  className="tp-input"
+                  value={content.seasonalLabel || ""}
+                  onChange={(e) => patchField("seasonalLabel", e.target.value)}
+                />
+              </div>
+
+              <div className="tp-field-group">
+                <label className="tp-label">Bottom Geo Coordinate Strip</label>
+                <input
+                  type="text"
+                  className="tp-input"
+                  value={content.geoStrip || ""}
+                  onChange={(e) => patchField("geoStrip", e.target.value)}
+                />
+              </div>
+            </div>
+
+            <AssetSlotRow
+              slot={assets.homeLandscape}
+              updateAsset={updateAsset}
+              resetAsset={resetAsset}
+              triggerNotice={triggerNotice}
+            />
+          </section>
+
+          <aside className="tp-preview-pane">
+            <span className="tp-studio-brand-eyebrow">HOMEPAGE VISUAL PREVIEW</span>
+            <div
+              style={{
+                background: "var(--studio-surface)",
+                border: "1px solid var(--studio-border)",
+                borderRadius: "10px",
+                padding: "16px",
+              }}
+            >
+              <div className="tp-field-hint" style={{ marginBottom: "6px" }}>
+                {content.seasonalLabel || "ATELIER SEASON 2026"}
+              </div>
+              <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "24px", margin: "0 0 8px 0" }}>
+                {content.heroHeading || "Beyond Generic Sightseeing"}
+              </h3>
+              <p style={{ fontSize: "12.5px", lineHeight: 1.55, color: "var(--studio-ink-muted)", margin: 0 }}>
+                {content.heroParagraph}
+              </p>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* 2. PHILOSOPHY WORKSPACE */}
+      {activeSection === "philosophy" && (
+        <div className="tp-split-workspace">
+          <section className="tp-card" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            <div className="tp-card-header" style={{ marginBottom: 0 }}>
+              <div>
+                <h2 className="tp-card-title">Philosophy Page Content</h2>
+                <p className="tp-card-desc">
+                  Controls thesis headings, intro copy, and all four Philosophy chapter image slots.
+                </p>
+              </div>
+            </div>
+
+            <div className="tp-field-group">
+              <label className="tp-label">Atelier Thesis Headline</label>
+              <input
+                type="text"
+                className="tp-input"
+                value={content.philosophyHeadline || ""}
+                onChange={(e) => patchField("philosophyHeadline", e.target.value)}
+              />
+            </div>
+
+            <div className="tp-field-group">
+              <label className="tp-label">Thesis Lead Paragraph</label>
+              <textarea
+                className="tp-textarea"
+                value={content.philosophyIntro || ""}
+                onChange={(e) => patchField("philosophyIntro", e.target.value)}
+              />
+            </div>
+
+            <div className="tp-grid-2">
+              <div className="tp-field-group">
+                <label className="tp-label">Manifesto Chapter Heading</label>
+                <input
+                  type="text"
+                  className="tp-input"
+                  value={content.manifestoHeading || ""}
+                  onChange={(e) => patchField("manifestoHeading", e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="tp-field-group">
+              <label className="tp-label">Manifesto Chapter Excerpt</label>
+              <textarea
+                className="tp-textarea"
+                value={content.manifestoBody || ""}
+                onChange={(e) => patchField("manifestoBody", e.target.value)}
+              />
+            </div>
+
+            <div className="tp-grid-2">
+              <AssetSlotRow
+                slot={assets.philosophyManifesto}
+                updateAsset={updateAsset}
+                resetAsset={resetAsset}
+                triggerNotice={triggerNotice}
+              />
+              <AssetSlotRow
+                slot={assets.philosophyPleinAir}
+                updateAsset={updateAsset}
+                resetAsset={resetAsset}
+                triggerNotice={triggerNotice}
+              />
+              <AssetSlotRow
+                slot={assets.philosophyPigments}
+                updateAsset={updateAsset}
+                resetAsset={resetAsset}
+                triggerNotice={triggerNotice}
+              />
+              <AssetSlotRow
+                slot={assets.philosophyJournal}
+                updateAsset={updateAsset}
+                resetAsset={resetAsset}
+                triggerNotice={triggerNotice}
+              />
+            </div>
+          </section>
+
+          <aside className="tp-preview-pane">
+            <span className="tp-studio-brand-eyebrow">PHILOSOPHY PREVIEW</span>
+            <div
+              style={{
+                background: "var(--studio-surface)",
+                border: "1px solid var(--studio-border)",
+                borderRadius: "10px",
+                padding: "16px",
+              }}
+            >
+              <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "22px", margin: "0 0 8px 0" }}>
+                {content.philosophyHeadline}
+              </h3>
+              <p style={{ fontSize: "12.5px", lineHeight: 1.55, color: "var(--studio-ink-muted)", margin: "0 0 12px 0" }}>
+                {content.philosophyIntro}
+              </p>
+              <div className="tp-field-hint">{content.manifestoHeading}</div>
+              <p style={{ fontSize: "12px", lineHeight: 1.5, margin: "4px 0 0 0" }}>
+                {content.manifestoBody}
+              </p>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* 3. JOURNEYS WORKSPACE */}
+      {activeSection === "journeys" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+          <section className="tp-card" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+            <h2 className="tp-card-title">Journeys Overview Header</h2>
+            <div className="tp-grid-2">
+              <div className="tp-field-group">
+                <label className="tp-label">Journeys Page Heading</label>
+                <input
+                  type="text"
+                  className="tp-input"
+                  value={content.journeyHeading || ""}
+                  onChange={(e) => patchField("journeyHeading", e.target.value)}
+                />
+              </div>
+              <div className="tp-field-group">
+                <label className="tp-label">Journeys Intro Paragraph</label>
+                <input
+                  type="text"
+                  className="tp-input"
+                  value={content.journeyIntro || ""}
+                  onChange={(e) => patchField("journeyIntro", e.target.value)}
+                />
+              </div>
+            </div>
+          </section>
+
+          <div className="tp-split-workspace">
+            <section className="tp-card" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+              <div className="tp-card-header" style={{ marginBottom: 0 }}>
+                <div>
+                  <h3 className="tp-card-title">Expedition Cards &amp; Ordering</h3>
+                  <p className="tp-card-desc">
+                    Select one of the {expeditions.length} curated expeditions to edit details or reorder.
+                  </p>
+                </div>
+              </div>
+
+              <div className="tp-subtabs">
+                {expeditions.map((exp, idx) => (
+                  <button
+                    key={exp.id}
+                    type="button"
+                    className={`tp-subtab-btn ${selectedExpIdx === idx ? "active" : ""}`}
+                    onClick={() => setSelectedExpIdx(idx)}
+                  >
+                    0{idx + 1} · {exp.title}
+                  </button>
+                ))}
+              </div>
+
+              {currentExp && (
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className="tp-btn"
+                      disabled={selectedExpIdx === 0}
+                      onClick={() => moveExpedition(selectedExpIdx, -1)}
+                    >
+                      <ArrowUp size={13} />
+                      Move Earlier
+                    </button>
+                    <button
+                      type="button"
+                      className="tp-btn"
+                      disabled={selectedExpIdx >= expeditions.length - 1}
+                      onClick={() => moveExpedition(selectedExpIdx, 1)}
+                    >
+                      <ArrowDown size={13} />
+                      Move Later
+                    </button>
+                  </div>
+
+                  <div className="tp-grid-2">
+                    <div className="tp-field-group">
+                      <label className="tp-label">Expedition Title</label>
+                      <input
+                        type="text"
+                        className="tp-input"
+                        value={currentExp.title || ""}
+                        onChange={(e) => updateExpeditionField(selectedExpIdx, "title", e.target.value)}
+                      />
+                    </div>
+                    <div className="tp-field-group">
+                      <label className="tp-label">Route Subtitle</label>
+                      <input
+                        type="text"
+                        className="tp-input"
+                        value={currentExp.subtitle || ""}
+                        onChange={(e) =>
+                          updateExpeditionField(selectedExpIdx, "subtitle", e.target.value)
+                        }
+                      />
+                    </div>
+                    <div className="tp-field-group">
+                      <label className="tp-label">Duration Label</label>
+                      <input
+                        type="text"
+                        className="tp-input"
+                        value={currentExp.length || ""}
+                        onChange={(e) => updateExpeditionField(selectedExpIdx, "length", e.target.value)}
+                      />
+                    </div>
+                    <div className="tp-field-group">
+                      <label className="tp-label">Maximum Altitude</label>
+                      <input
+                        type="text"
+                        className="tp-input"
+                        value={currentExp.maxAltitude || ""}
+                        onChange={(e) =>
+                          updateExpeditionField(selectedExpIdx, "maxAltitude", e.target.value)
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="tp-field-group">
+                    <label className="tp-label">Tagline</label>
+                    <input
+                      type="text"
+                      className="tp-input"
+                      value={currentExp.tagline || ""}
+                      onChange={(e) => updateExpeditionField(selectedExpIdx, "tagline", e.target.value)}
+                    />
+                  </div>
+
+                  <div className="tp-field-group">
+                    <label className="tp-label">Expedition Highlight</label>
+                    <textarea
+                      className="tp-textarea"
+                      value={currentExp.highlight || ""}
+                      onChange={(e) =>
+                        updateExpeditionField(selectedExpIdx, "highlight", e.target.value)
+                      }
+                    />
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <aside className="tp-preview-pane">
+              <span className="tp-studio-brand-eyebrow">EXPEDITION VISUAL SLOTS</span>
+              <AssetSlotRow
+                slot={assets[`journeyExp${selectedExpIdx + 1}`] || assets.journeyExp1}
+                updateAsset={updateAsset}
+                resetAsset={resetAsset}
+                triggerNotice={triggerNotice}
+              />
+              <AssetSlotRow
+                slot={assets.journeyDetailCover}
+                updateAsset={updateAsset}
+                resetAsset={resetAsset}
+                triggerNotice={triggerNotice}
+              />
+            </aside>
+          </div>
+        </div>
+      )}
+
+      {/* 4. EXPLORE LADAKH WORKSPACE */}
+      {activeSection === "explore" && (
+        <div className="tp-split-workspace">
+          <section className="tp-card" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+            <h2 className="tp-card-title">Explore Ladakh Cartography Content</h2>
+
+            <div className="tp-field-group">
+              <label className="tp-label">Map Page Heading</label>
+              <input
+                type="text"
+                className="tp-input"
+                value={content.exploreHeading || ""}
+                onChange={(e) => patchField("exploreHeading", e.target.value)}
+              />
+            </div>
+
+            <div className="tp-field-group">
+              <label className="tp-label">Map Intro Copy</label>
+              <textarea
+                className="tp-textarea"
+                value={content.exploreIntro || ""}
+                onChange={(e) => patchField("exploreIntro", e.target.value)}
+              />
+            </div>
+
+            <hr style={{ border: "none", borderTop: "1px solid var(--studio-border)" }} />
+
+            <h3 className="tp-card-title" style={{ fontSize: "17px" }}>
+              Station Dossiers ({landmarks.length})
+            </h3>
+
+            <div className="tp-subtabs">
+              {landmarks.map((lm, idx) => (
+                <button
+                  key={lm.id}
+                  type="button"
+                  className={`tp-subtab-btn ${selectedLandmarkIdx === idx ? "active" : ""}`}
+                  onClick={() => setSelectedLandmarkIdx(idx)}
+                >
+                  {lm.name}
+                </button>
+              ))}
+            </div>
+
+            {currentLandmark && (
+              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                <div className="tp-grid-2">
+                  <div className="tp-field-group">
+                    <label className="tp-label">Station Name</label>
+                    <input
+                      type="text"
+                      className="tp-input"
+                      value={currentLandmark.name || ""}
+                      onChange={(e) =>
+                        updateLandmarkField(selectedLandmarkIdx, "name", e.target.value)
+                      }
+                    />
+                  </div>
+                  <div className="tp-field-group">
+                    <label className="tp-label">Altitude</label>
+                    <input
+                      type="text"
+                      className="tp-input"
+                      value={currentLandmark.altitude || ""}
+                      onChange={(e) =>
+                        updateLandmarkField(selectedLandmarkIdx, "altitude", e.target.value)
+                      }
+                    />
+                  </div>
+                </div>
+
+                <div className="tp-field-group">
+                  <label className="tp-label">Historic Figure &amp; Chronicler</label>
+                  <input
+                    type="text"
+                    className="tp-input"
+                    value={currentLandmark.historicFigure || ""}
+                    onChange={(e) =>
+                      updateLandmarkField(selectedLandmarkIdx, "historicFigure", e.target.value)
+                    }
+                  />
+                </div>
+
+                <div className="tp-field-group">
+                  <label className="tp-label">Artistic Practice Focus</label>
+                  <textarea
+                    className="tp-textarea"
+                    value={currentLandmark.practiceFocus || ""}
+                    onChange={(e) =>
+                      updateLandmarkField(selectedLandmarkIdx, "practiceFocus", e.target.value)
+                    }
+                  />
+                </div>
+              </div>
+            )}
+          </section>
+
+          <aside className="tp-preview-pane">
+            <span className="tp-studio-brand-eyebrow">CARTOGRAPHY VISUAL SLOTS</span>
+            <AssetSlotRow
+              slot={assets.exploreMapArea}
+              updateAsset={updateAsset}
+              resetAsset={resetAsset}
+              triggerNotice={triggerNotice}
+            />
+            <AssetSlotRow
+              slot={assets.exploreStationCover1}
+              updateAsset={updateAsset}
+              resetAsset={resetAsset}
+              triggerNotice={triggerNotice}
+            />
+            <AssetSlotRow
+              slot={assets.exploreStationCover2}
+              updateAsset={updateAsset}
+              resetAsset={resetAsset}
+              triggerNotice={triggerNotice}
+            />
+          </aside>
+        </div>
+      )}
+
+      {/* 5. CONTACT WORKSPACE */}
+      {activeSection === "contact" && (
+        <div className="tp-split-workspace">
+          <section className="tp-card" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+            <h2 className="tp-card-title">Contact Page Copy &amp; Coordinates</h2>
+
+            <div className="tp-field-group">
+              <label className="tp-label">Contact Heading</label>
+              <input
+                type="text"
+                className="tp-input"
+                value={content.contactHeading || ""}
+                onChange={(e) => patchField("contactHeading", e.target.value)}
+              />
+            </div>
+
+            <div className="tp-field-group">
+              <label className="tp-label">Contact Intro Paragraph</label>
+              <textarea
+                className="tp-textarea"
+                value={content.contactIntro || ""}
+                onChange={(e) => patchField("contactIntro", e.target.value)}
+              />
+            </div>
+
+            <div className="tp-grid-2">
+              <div className="tp-field-group">
+                <label className="tp-label">Public Email</label>
+                <input
+                  type="email"
+                  className="tp-input"
+                  value={content.contactEmail || ""}
+                  onChange={(e) => patchField("contactEmail", e.target.value)}
+                />
+              </div>
+              <div className="tp-field-group">
+                <label className="tp-label">Public Phone</label>
+                <input
+                  type="text"
+                  className="tp-input"
+                  value={content.contactPhone || ""}
+                  onChange={(e) => patchField("contactPhone", e.target.value)}
+                />
+              </div>
+              <div className="tp-field-group">
+                <label className="tp-label">WhatsApp Number</label>
+                <input
+                  type="text"
+                  className="tp-input"
+                  value={content.whatsappNumber || ""}
+                  onChange={(e) => patchField("whatsappNumber", e.target.value)}
+                />
+              </div>
+              <div className="tp-field-group">
+                <label className="tp-label">Atelier Address</label>
+                <input
+                  type="text"
+                  className="tp-input"
+                  value={content.contactAddress || ""}
+                  onChange={(e) => patchField("contactAddress", e.target.value)}
+                />
+              </div>
+            </div>
+
+            <AssetSlotRow
+              slot={assets.contactAtelierBanner}
+              updateAsset={updateAsset}
+              resetAsset={resetAsset}
+              triggerNotice={triggerNotice}
+            />
+          </section>
+
+          <aside className="tp-preview-pane">
+            <span className="tp-studio-brand-eyebrow">CONTACT PAGE PREVIEW</span>
+            <div
+              style={{
+                background: "var(--studio-surface)",
+                border: "1px solid var(--studio-border)",
+                borderRadius: "10px",
+                padding: "16px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
+              }}
+            >
+              <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "22px", margin: 0 }}>
+                {content.contactHeading || "Begin Your Journey"}
+              </h3>
+              <p style={{ fontSize: "12.5px", color: "var(--studio-ink-muted)", margin: 0 }}>
+                {content.contactIntro}
+              </p>
+              <div style={{ fontSize: "12px", paddingTop: "6px" }}>
+                <strong>Email:</strong> {content.contactEmail}
+                <br />
+                <strong>Phone:</strong> {content.contactPhone}
+                <br />
+                <strong>WhatsApp:</strong> {content.whatsappNumber}
+                <br />
+                <strong>Address:</strong> {content.contactAddress}
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        <button
+          type="button"
+          className="tp-btn tp-btn-primary"
+          disabled={isSavingDraft}
+          onClick={() => onSaveDraft()}
+        >
+          <Save size={14} />
+          {isSavingDraft ? "Saving Draft..." : "Save Draft to D1"}
+        </button>
+      </div>
+    </div>
+  );
+}
