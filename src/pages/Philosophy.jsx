@@ -46,31 +46,13 @@ const PHILOSOPHY_CHAPTERS = [
     ]
   },
   {
-    id: "pigments",
-    number: "03",
-    tabLabel: "Mineral Pigments",
-    badge: "EARTH & TRADITION",
-    title: "M  I  N  E  R  A  L    P  I  G  M  E  N  T  S",
-    slotId: "philosophyPigments",
-    slotLabel: "03 / PIGMENT MULLING",
-    excerpt:
-      "Grinding natural lapis lazuli from Badakhshan, cinnabar red from mountain clefts, and malachite copper greens using traditional stone mullers and organic binders.",
-    essay:
-      "The ancient murals of Alchi, Mangyu, and Hemis have endured for a millennium because they were painted with the very earth they inhabit. We source raw mineral chunks from historic Himalayan deposits, grinding them on slate with natural tree gums and pure glacier water to create living pigments that shimmer under changing sunlight.",
-    tenets: [
-      "Authentic raw materials: Lapis lazuli, cinnabar, orpiment yellow, and terra verte.",
-      "Stone mulling: Hand-grinding on porphyry slabs to achieve varied crystal refraction.",
-      "Timeless permanence: Mineral paints that do not fade over centuries."
-    ]
-  },
-  {
     id: "journal",
-    number: "04",
+    number: "03",
     tabLabel: "The Bound Journal",
     badge: "TACTILE CARTOGRAPHY",
     title: "T  H  E    B  O  U  N  D    J  O  U  R  N  A  L",
     slotId: "philosophyJournal",
-    slotLabel: "04 / ACCORDION JOURNAL",
+    slotLabel: "03 / ACCORDION JOURNAL",
     excerpt:
       "Leaving the passes not with digital gigabytes, but with a hand-bound, accordion-folded linen volume filled with your personal sketches, dried flora, and Himalayan mineral wash.",
     essay:

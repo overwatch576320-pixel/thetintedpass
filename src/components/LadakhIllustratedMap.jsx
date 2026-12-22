@@ -1,5 +1,12 @@
 import { useState, useRef, useEffect, useMemo } from "react";
 import { Plus, Minus, RotateCcw, Crosshair } from "lucide-react";
+import { useSiteContent } from "../context/SiteContentContext";
+import {
+  DEFAULT_EXPLORE_MAP_SRC,
+  DEFAULT_EXPLORE_MARKER_SRC,
+  preloadExploreMapAssets,
+  resolveCmsImageUrl,
+} from "../config/imagekit";
 import "./ladakh-illustrated-map.css";
 
 /**
@@ -14,7 +21,7 @@ const MAP_H = 896;
 
 // Uncropped custom artist illustration (1024x764 RGBA PNG, transparent background)
 // Anchored at the bottom-center of the artist's feet (pixel 546, 650) so the figure stands on the map coordinate.
-const ARTIST_MARKER_SRC = "/editorial/artist-easel-marker.png";
+const ARTIST_MARKER_SRC = DEFAULT_EXPLORE_MARKER_SRC;
 const ARTIST_NATURAL_W = 1024;
 const ARTIST_NATURAL_H = 764;
 const ARTIST_FEET_X_RATIO = 546 / ARTIST_NATURAL_W;
@@ -279,7 +286,26 @@ export default function LadakhIllustratedMap({
   onSelectStation,
   isMobile = false
 }) {
+  const { content } = useSiteContent();
   const [hoveredId, setHoveredId] = useState(null);
+  const [mapFallbackActive, setMapFallbackActive] = useState(false);
+
+  const optimizedCmsMapSrc = useMemo(
+    () =>
+      resolveCmsImageUrl(content?.assets?.exploreMapArea?.src, {
+        width: isMobile ? 1080 : 1440,
+        quality: 84,
+      }),
+    [content?.assets?.exploreMapArea?.src, isMobile]
+  );
+
+  useEffect(() => {
+    setMapFallbackActive(false);
+    preloadExploreMapAssets(content, isMobile);
+  }, [optimizedCmsMapSrc, content, isMobile]);
+
+  const mapArtworkHref =
+    !mapFallbackActive && optimizedCmsMapSrc ? optimizedCmsMapSrc : DEFAULT_EXPLORE_MAP_SRC;
 
   // Mobile defaults to focused pan/zoom when inspecting or user-toggled; desktop starts full overview
   const [zoom, setZoom] = useState(isMobile ? 1.5 : 1);
@@ -818,12 +844,17 @@ export default function LadakhIllustratedMap({
 
         {/* LAYER 1: Continuous Hand-Drawn Ladakh Watercolor Painting */}
         <image
-          href="/editorial/himalayan_landscape_painting_v2_1796665678063.jpg"
+          href={mapArtworkHref}
           x="0"
           y="0"
           width={MAP_W}
           height={MAP_H}
           preserveAspectRatio="xMidYMid meet"
+          onError={() => {
+            if (!mapFallbackActive && mapArtworkHref !== DEFAULT_EXPLORE_MAP_SRC) {
+              setMapFallbackActive(true);
+            }
+          }}
         />
 
         {/* Soft antique parchment edge patina */}

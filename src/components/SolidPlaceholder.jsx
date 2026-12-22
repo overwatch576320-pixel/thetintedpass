@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSiteContent } from "../context/SiteContentContext";
+import { resolveCmsImageUrl } from "../config/imagekit";
 
 /**
  * Reusable Solid-Colour Image Placeholder
@@ -27,10 +28,9 @@ export default function SolidPlaceholder({
   const border = assetConfig?.placeholderBorder || "none";
   const [failedSrcs, setFailedSrcs] = useState([]);
 
-  const candidates = [assetConfig?.src, src, fallbackSrc].filter(
-    (candidate, index, list) =>
-      typeof candidate === "string" && candidate.trim() !== "" && list.indexOf(candidate) === index
-  );
+  const candidates = [assetConfig?.src, src, fallbackSrc]
+    .map((candidate) => resolveCmsImageUrl(candidate, { width: 960, quality: 84 }))
+    .filter((candidate, index, list) => typeof candidate === "string" && list.indexOf(candidate) === index);
 
   useEffect(() => {
     setFailedSrcs([]);
@@ -52,6 +52,7 @@ export default function SolidPlaceholder({
         <img
           src={customSrc}
           alt={assetConfig?.alt || "Expedition visual"}
+          decoding="async"
           onError={() => {
             setFailedSrcs((prev) => (prev.includes(customSrc) ? prev : [...prev, customSrc]));
           }}

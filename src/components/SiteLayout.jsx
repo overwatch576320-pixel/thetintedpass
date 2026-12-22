@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { useSiteContent } from "../context/SiteContentContext";
+import { preloadExploreMapAssets } from "../config/imagekit";
 
 const navLinks = [
   { label: "home", path: "/" },
@@ -103,6 +104,12 @@ export default function SiteLayout({ children }) {
               key={item.path}
               to={item.path}
               className={`site-nav-link ${isCurrentActive(item.path) ? "active" : ""}`}
+              onMouseEnter={() => {
+                if (item.path === "/explore-ladakh") preloadExploreMapAssets(content, false);
+              }}
+              onFocus={() => {
+                if (item.path === "/explore-ladakh") preloadExploreMapAssets(content, false);
+              }}
             >
               {item.label}
             </Link>

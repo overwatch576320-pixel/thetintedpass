@@ -78,6 +78,46 @@ export function getOptimizedImageUrl(imagePath, width = 720, options = {}) {
   return `${fullUrl}${separator}tr=w-${width},f-auto,q-${quality}`;
 }
 
+/**
+ * Applies fast ImageKit format/quality/resize transforms (`f-auto`, WebP/AVIF)
+ * to any ImageKit asset URL under `https://ik.imagekit.io/thetintedpass/`,
+ * while leaving bundled/relative fallback URLs untouched.
+ */
+export function resolveCmsImageUrl(src, { width = 1200, quality = 84 } = {}) {
+  if (!src || typeof src !== "string") return null;
+  const trimmed = src.trim();
+  if (!trimmed) return null;
+
+  if (trimmed.startsWith("https://ik.imagekit.io/thetintedpass/")) {
+    if (trimmed.includes("?tr=") || trimmed.includes("&tr=")) {
+      return trimmed;
+    }
+    const separator = trimmed.includes("?") ? "&" : "?";
+    return `${trimmed}${separator}tr=w-${width},f-auto,q-${quality}`;
+  }
+
+  return trimmed;
+}
+
+export const DEFAULT_EXPLORE_MAP_SRC = "/editorial/himalayan_landscape_painting_v2_1796665678063.jpg";
+export const DEFAULT_EXPLORE_MARKER_SRC = "/editorial/artist-easel-marker.png";
+
+/**
+ * Pre-fetches and decodes Explore Ladakh map assets off the main thread
+ * so route transitions render the map immediately without visual lag.
+ */
+export function preloadExploreMapAssets(content = null, isMobile = false) {
+  if (typeof window === "undefined") return;
+  const width = isMobile ? 1080 : 1440;
+  const cmsMapSrc = resolveCmsImageUrl(content?.assets?.exploreMapArea?.src, { width, quality: 84 });
+  if (cmsMapSrc) {
+    loadDecodedImage(cmsMapSrc, DEFAULT_EXPLORE_MAP_SRC);
+  } else {
+    loadDecodedImage(DEFAULT_EXPLORE_MAP_SRC);
+  }
+  loadDecodedImage(DEFAULT_EXPLORE_MARKER_SRC);
+}
+
 export const MOBILE_COVER_IMAGE_WIDTH = 560;
 export const DESKTOP_COVER_IMAGE_WIDTH = 640;
 
