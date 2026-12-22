@@ -25,6 +25,7 @@ import {
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   X,
 } from "lucide-react";
 import { defaultContent, mergePublishedContent, useSiteContent } from "../context/SiteContentContext";
@@ -1272,6 +1273,7 @@ export default function Admin() {
   const [mfaRecoveryCodes, setMfaRecoveryCodes] = useState([]);
   const [pendingRecoveryAdmin, setPendingRecoveryAdmin] = useState(null);
   const [copiedKeyOrCodes, setCopiedKeyOrCodes] = useState("");
+  const [installPromptEvent, setInstallPromptEvent] = useState(null);
 
   const clearTransientMfaState = useCallback(() => {
     setMfaChallengeToken("");
@@ -1342,6 +1344,12 @@ export default function Admin() {
 
     const injected = [];
     const addHeadTag = (tagName, attrs) => {
+      if (tagName === "link" && attrs.rel && document.head.querySelector(`link[rel="${attrs.rel}"]`)) {
+        return;
+      }
+      if (tagName === "meta" && attrs.name && document.head.querySelector(`meta[name="${attrs.name}"]`)) {
+        return;
+      }
       const el = document.createElement(tagName);
       Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
       el.setAttribute("data-ttp-admin-pwa", "true");
@@ -1356,6 +1364,16 @@ export default function Admin() {
     addHeadTag("meta", { name: "apple-mobile-web-app-title", content: "TTP Studio" });
     addHeadTag("meta", { name: "robots", content: "noindex, nofollow" });
 
+    const handleBeforeInstallPrompt = (e) => {
+      e.preventDefault();
+      setInstallPromptEvent(e);
+    };
+    const handleAppInstalled = () => {
+      setInstallPromptEvent(null);
+    };
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("appinstalled", handleAppInstalled);
+
     if (
       typeof navigator !== "undefined" &&
       "serviceWorker" in navigator &&
@@ -1368,7 +1386,10 @@ export default function Admin() {
 
     return () => {
       document.title = prevTitle;
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      window.removeEventListener("appinstalled", handleAppInstalled);
       injected.forEach((el) => el.remove());
+      document.head.querySelectorAll('[data-ttp-admin-pwa="true"]').forEach((el) => el.remove());
     };
   }, []);
 
@@ -2091,6 +2112,26 @@ export default function Admin() {
     <div className="tp-studio tp-studio-auth-shell">
       <div className="tp-studio-auth-card">
         {renderStatusCard()}
+        {installPromptEvent && (
+          <div style={{ marginTop: "14px" }}>
+            <button
+              type="button"
+              className="tp-btn"
+              style={{ width: "100%" }}
+              onClick={async () => {
+                try {
+                  installPromptEvent.prompt();
+                  await installPromptEvent.userChoice;
+                } finally {
+                  setInstallPromptEvent(null);
+                }
+              }}
+            >
+              <Smartphone size={14} />
+              Install Studio App on Phone
+            </button>
+          </div>
+        )}
         <div style={{ marginTop: "20px" }}>
           <Link to="/" className="tp-btn tp-btn-ghost" style={{ fontSize: "12.5px" }}>
             ← Return to Public Website
