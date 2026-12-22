@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowDown, ArrowUp, RotateCcw, Save } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Eye, RotateCcw, Save } from "lucide-react";
 
 const PAGE_SECTIONS = [
   { id: "home", label: "01 Homepage" },
@@ -9,6 +9,31 @@ const PAGE_SECTIONS = [
   { id: "contact", label: "05 Contact" },
 ];
 
+function CollapsiblePreviewPane({ eyebrow, children }) {
+  const [mobileExpanded, setMobileExpanded] = useState(false);
+
+  return (
+    <aside className="tp-preview-pane">
+      <div className="tp-preview-pane-bar">
+        <span className="tp-studio-brand-eyebrow">{eyebrow}</span>
+        <button
+          type="button"
+          className="tp-btn tp-preview-toggle-btn"
+          aria-expanded={mobileExpanded}
+          onClick={() => setMobileExpanded((prev) => !prev)}
+        >
+          <Eye size={13} />
+          <span>{mobileExpanded ? "Hide Preview" : "Show Preview"}</span>
+          {mobileExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+        </button>
+      </div>
+      <div className={`tp-preview-pane-body ${mobileExpanded ? "is-open" : ""}`}>
+        {children}
+      </div>
+    </aside>
+  );
+}
+
 function AssetSlotRow({ slot, updateAsset, resetAsset, triggerNotice }) {
   const [urlDraft, setUrlDraft] = useState(slot?.src || "");
   useEffect(() => {
@@ -17,20 +42,10 @@ function AssetSlotRow({ slot, updateAsset, resetAsset, triggerNotice }) {
   if (!slot) return null;
 
   return (
-    <div
-      style={{
-        border: "1px solid var(--studio-border)",
-        borderRadius: "10px",
-        padding: "12px",
-        background: "var(--studio-surface-soft)",
-        display: "flex",
-        flexDirection: "column",
-        gap: "10px",
-      }}
-    >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-        <div>
-          <div style={{ fontSize: "13px", fontWeight: 600 }}>{slot.title}</div>
+    <div className="tp-asset-slot-card">
+      <div className="tp-asset-slot-header">
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: "13.5px", fontWeight: 600, wordBreak: "break-word" }}>{slot.title}</div>
           <div className="tp-field-hint">
             Slot ID: {slot.id} · Ratio: {slot.aspectRatio}
           </div>
@@ -38,7 +53,7 @@ function AssetSlotRow({ slot, updateAsset, resetAsset, triggerNotice }) {
         {slot.src && (
           <button
             type="button"
-            className="tp-btn tp-btn-danger"
+            className="tp-btn tp-btn-danger tp-asset-revert-desktop"
             onClick={() => {
               resetAsset(slot.id);
               setUrlDraft("");
@@ -51,41 +66,57 @@ function AssetSlotRow({ slot, updateAsset, resetAsset, triggerNotice }) {
         )}
       </div>
 
-      <div className="tp-image-preview-frame" style={{ aspectRatio: "16 / 8", background: slot.placeholderColor }}>
+      <div className="tp-image-preview-frame" style={{ aspectRatio: "16 / 9", background: slot.placeholderColor }}>
         {slot.src ? (
-          <img src={slot.src} alt={slot.alt || slot.title} />
+          <img src={slot.src} alt={slot.alt || slot.title} decoding="async" />
         ) : (
           <span className="tp-pill">Placeholder ({slot.placeholderColor})</span>
         )}
       </div>
 
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+      <div className="tp-asset-slot-actions">
         <input
-          type="text"
-          className="tp-input"
-          style={{ flex: "1 1 200px" }}
+          type="url"
+          inputMode="url"
+          className="tp-input tp-asset-url-input"
           placeholder="Paste ImageKit or HTTPS image URL..."
           value={urlDraft}
           onChange={(e) => setUrlDraft(e.target.value)}
         />
-        <button
-          type="button"
-          className="tp-btn"
-          onClick={() => {
-            const candidate = urlDraft.trim();
-            if (candidate && !candidate.startsWith("https://") && !candidate.startsWith("/")) {
-              triggerNotice(
-                "Only https:// ImageKit URLs or uploads via Media Library are allowed.",
-                "error"
-              );
-              return;
-            }
-            updateAsset(slot.id, { src: candidate || null });
-            triggerNotice(`Updated image URL for '${slot.title}' in local draft.`);
-          }}
-        >
-          Apply Image
-        </button>
+        <div className="tp-asset-action-btns">
+          <button
+            type="button"
+            className="tp-btn tp-btn-primary"
+            onClick={() => {
+              const candidate = urlDraft.trim();
+              if (candidate && !candidate.startsWith("https://") && !candidate.startsWith("/")) {
+                triggerNotice(
+                  "Only https:// ImageKit URLs or uploads via Media Library are allowed.",
+                  "error"
+                );
+                return;
+              }
+              updateAsset(slot.id, { src: candidate || null });
+              triggerNotice(`Updated image URL for '${slot.title}' in local draft.`);
+            }}
+          >
+            Apply Image
+          </button>
+          {slot.src && (
+            <button
+              type="button"
+              className="tp-btn tp-btn-danger tp-asset-revert-mobile"
+              onClick={() => {
+                resetAsset(slot.id);
+                setUrlDraft("");
+                triggerNotice(`Reverted slot '${slot.title}' to default.`);
+              }}
+            >
+              <RotateCcw size={13} />
+              Revert
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -138,21 +169,23 @@ export default function WebsiteContentEditor({
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+    <div className="tp-content-editor">
       {/* Page Selector Pills */}
-      <div className="tp-subtabs" role="tablist" aria-label="Website Page Sections">
-        {PAGE_SECTIONS.map((sec) => (
-          <button
-            key={sec.id}
-            type="button"
-            role="tab"
-            aria-selected={activeSection === sec.id}
-            className={`tp-subtab-btn ${activeSection === sec.id ? "active" : ""}`}
-            onClick={() => onSelectSection(sec.id)}
-          >
-            {sec.label}
-          </button>
-        ))}
+      <div className="tp-content-subtabs-bar">
+        <div className="tp-subtabs" role="tablist" aria-label="Website Page Sections">
+          {PAGE_SECTIONS.map((sec) => (
+            <button
+              key={sec.id}
+              type="button"
+              role="tab"
+              aria-selected={activeSection === sec.id}
+              className={`tp-subtab-btn ${activeSection === sec.id ? "active" : ""}`}
+              onClick={() => onSelectSection(sec.id)}
+            >
+              {sec.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* 1. HOMEPAGE WORKSPACE */}
@@ -223,8 +256,7 @@ export default function WebsiteContentEditor({
             />
           </section>
 
-          <aside className="tp-preview-pane">
-            <span className="tp-studio-brand-eyebrow">HOMEPAGE VISUAL PREVIEW</span>
+          <CollapsiblePreviewPane eyebrow="HOMEPAGE VISUAL PREVIEW">
             <div
               style={{
                 background: "var(--studio-surface)",
@@ -243,7 +275,7 @@ export default function WebsiteContentEditor({
                 {content.heroParagraph}
               </p>
             </div>
-          </aside>
+          </CollapsiblePreviewPane>
         </div>
       )}
 
@@ -328,8 +360,7 @@ export default function WebsiteContentEditor({
             </div>
           </section>
 
-          <aside className="tp-preview-pane">
-            <span className="tp-studio-brand-eyebrow">PHILOSOPHY PREVIEW</span>
+          <CollapsiblePreviewPane eyebrow="PHILOSOPHY PREVIEW">
             <div
               style={{
                 background: "var(--studio-surface)",
@@ -349,7 +380,7 @@ export default function WebsiteContentEditor({
                 {content.manifestoBody}
               </p>
             </div>
-          </aside>
+          </CollapsiblePreviewPane>
         </div>
       )}
 
@@ -406,7 +437,7 @@ export default function WebsiteContentEditor({
 
               {currentExp && (
                 <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                  <div className="tp-reorder-row">
                     <button
                       type="button"
                       className="tp-btn"
@@ -706,8 +737,7 @@ export default function WebsiteContentEditor({
             />
           </section>
 
-          <aside className="tp-preview-pane">
-            <span className="tp-studio-brand-eyebrow">CONTACT PAGE PREVIEW</span>
+          <CollapsiblePreviewPane eyebrow="CONTACT PAGE PREVIEW">
             <div
               style={{
                 background: "var(--studio-surface)",
@@ -725,7 +755,7 @@ export default function WebsiteContentEditor({
               <p style={{ fontSize: "12.5px", color: "var(--studio-ink-muted)", margin: 0 }}>
                 {content.contactIntro}
               </p>
-              <div style={{ fontSize: "12px", paddingTop: "6px" }}>
+              <div style={{ fontSize: "12px", paddingTop: "6px", overflowWrap: "anywhere" }}>
                 <strong>Email:</strong> {content.contactEmail}
                 <br />
                 <strong>Phone:</strong> {content.contactPhone}
@@ -735,11 +765,11 @@ export default function WebsiteContentEditor({
                 <strong>Address:</strong> {content.contactAddress}
               </div>
             </div>
-          </aside>
+          </CollapsiblePreviewPane>
         </div>
       )}
 
-      <div style={{ display: "flex", justifyContent: "flex-end" }}>
+      <div className="tp-content-desktop-save">
         <button
           type="button"
           className="tp-btn tp-btn-primary"

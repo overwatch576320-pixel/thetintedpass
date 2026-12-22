@@ -1333,6 +1333,45 @@ export default function Admin() {
     return () => controller.abort();
   }, [verifySession]);
 
+  // Attach /admin-only PWA manifest, mobile web-app metadata, and pass-through SW for Android
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+
+    const prevTitle = document.title;
+    document.title = "The Tinted Pass Studio · Admin";
+
+    const injected = [];
+    const addHeadTag = (tagName, attrs) => {
+      const el = document.createElement(tagName);
+      Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+      el.setAttribute("data-ttp-admin-pwa", "true");
+      document.head.appendChild(el);
+      injected.push(el);
+    };
+
+    addHeadTag("link", { rel: "manifest", href: "/admin-manifest.webmanifest" });
+    addHeadTag("link", { rel: "apple-touch-icon", href: "/admin-icon-512.png" });
+    addHeadTag("meta", { name: "mobile-web-app-capable", content: "yes" });
+    addHeadTag("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
+    addHeadTag("meta", { name: "apple-mobile-web-app-title", content: "TTP Studio" });
+    addHeadTag("meta", { name: "robots", content: "noindex, nofollow" });
+
+    if (
+      typeof navigator !== "undefined" &&
+      "serviceWorker" in navigator &&
+      window.location.protocol === "https:"
+    ) {
+      navigator.serviceWorker
+        .register("/admin-sw.js", { scope: "/admin" })
+        .catch(() => {});
+    }
+
+    return () => {
+      document.title = prevTitle;
+      injected.forEach((el) => el.remove());
+    };
+  }, []);
+
   // Re-verify session when returning to the tab so expired sessions are caught promptly
   useEffect(() => {
     if (authState.status !== "authenticated") return;

@@ -913,6 +913,90 @@
   display: none;
 }
 
+/* Content Editor Phone-Friendly Helpers */
+.tp-content-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.tp-content-subtabs-bar {
+  min-width: 0;
+}
+
+.tp-preview-pane-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tp-preview-toggle-btn {
+  display: none;
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
+
+.tp-preview-pane-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tp-asset-slot-card {
+  border: 1px solid var(--studio-border);
+  border-radius: 10px;
+  padding: 12px;
+  background: var(--studio-surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tp-asset-slot-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tp-asset-slot-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.tp-asset-url-input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.tp-asset-action-btns {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.tp-asset-revert-mobile {
+  display: none;
+}
+
+.tp-reorder-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tp-content-desktop-save {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .tp-mobile-bottom-bar {
   display: none;
 }
@@ -967,23 +1051,107 @@
     padding: 10px 14px;
   }
 
+  .tp-studio-page-heading {
+    font-size: 20px;
+  }
+
   .tp-studio-topbar-actions.desktop-only {
     display: none;
   }
 
   .tp-studio-content {
-    padding: 16px 14px 88px;
+    padding: 14px 12px calc(92px + env(safe-area-inset-bottom, 0px));
     gap: 14px;
   }
 
   .tp-card {
-    padding: 16px;
+    padding: 14px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .tp-preview-pane {
+    padding: 14px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .tp-preview-toggle-btn {
+    display: inline-flex;
+  }
+
+  .tp-preview-pane-body {
+    display: none;
+  }
+
+  .tp-preview-pane-body.is-open {
+    display: flex;
   }
 
   .tp-grid-2,
   .tp-grid-3,
   .tp-grid-auto {
     grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  /* 16px prevents forced iOS Safari zoom & gives 44px touch targets on phone */
+  .tp-input,
+  .tp-textarea,
+  .tp-select {
+    font-size: 16px;
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+
+  .tp-textarea {
+    min-height: 104px;
+  }
+
+  .tp-btn {
+    min-height: 42px;
+    padding: 9px 14px;
+  }
+
+  .tp-field-hint,
+  .tp-card-desc,
+  .tp-card code {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .tp-asset-revert-desktop {
+    display: none;
+  }
+
+  .tp-asset-revert-mobile {
+    display: inline-flex;
+  }
+
+  .tp-asset-slot-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tp-asset-url-input {
+    flex: none;
+    width: 100%;
+  }
+
+  .tp-asset-action-btns {
+    width: 100%;
+  }
+
+  .tp-asset-action-btns .tp-btn {
+    flex: 1;
+  }
+
+  .tp-reorder-row .tp-btn {
+    flex: 1;
+  }
+
+  .tp-content-desktop-save {
+    display: none;
   }
 
   .tp-mobile-bottom-bar {
@@ -996,7 +1164,7 @@
     background: rgba(255, 255, 255, 0.96);
     backdrop-filter: blur(8px);
     border-top: 1px solid var(--studio-border);
-    padding: 10px 14px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
     gap: 8px;
     align-items: center;
     justify-content: space-between;
@@ -1004,7 +1172,7 @@
 
   .tp-mobile-bottom-bar .tp-btn {
     flex: 1;
-    min-height: 42px;
+    min-height: 44px;
     font-size: 13px;
   }
 
@@ -1012,11 +1180,22 @@
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    padding-bottom: 6px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    padding: 2px 0 6px;
+    gap: 8px;
+  }
+
+  .tp-subtabs::-webkit-scrollbar {
+    display: none;
   }
 
   .tp-subtab-btn {
     flex-shrink: 0;
+    scroll-snap-align: start;
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 13px;
   }
 }
 
