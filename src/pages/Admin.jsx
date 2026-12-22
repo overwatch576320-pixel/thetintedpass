@@ -1319,8 +1319,9 @@ export default function Admin() {
   // In-memory only: never persisted to localStorage or sessionStorage
   const hadSessionRef = useRef(false);
   const signedOutLocallyRef = useRef(false);
+  const lastVerifiedAtRef = useRef(0);
 
-  const verifySession = useCallback(async (signal = null) => {
+  const verifySession = useCallback(async (signal = null, { background = false } = {}) => {
     clearLegacyClientAuthState();
 
     if (signedOutLocallyRef.current) {
@@ -1332,11 +1333,13 @@ export default function Admin() {
       return;
     }
 
-    setAuthState((prev) => ({
-      status: "checking",
-      admin: prev.status === "authenticated" ? prev.admin : null,
-      message: "",
-    }));
+    if (!background) {
+      setAuthState((prev) => ({
+        status: "checking",
+        admin: prev.status === "authenticated" ? prev.admin : null,
+        message: "",
+      }));
+    }
 
     const result = await checkAdminSession({
       hadSession: hadSessionRef.current,
@@ -1347,12 +1350,35 @@ export default function Admin() {
       return;
     }
 
+    lastVerifiedAtRef.current = Date.now();
+
     if (result.status === "authenticated") {
       hadSessionRef.current = true;
       setLoginPassword("");
       setLoginError("");
-    } else if (result.status === "unauthorized" || result.status === "unauthenticated") {
+      setAuthState((prev) => {
+        // Keep exact authenticated workspace mounted silently when background check confirms same session
+        if (
+          background &&
+          prev.status === "authenticated" &&
+          prev.admin?.email === result.admin?.email &&
+          prev.admin?.mfaEnabled === result.admin?.mfaEnabled &&
+          prev.admin?.mfaRecoveryCodesAcknowledged === result.admin?.mfaRecoveryCodesAcknowledged
+        ) {
+          return prev;
+        }
+        return result;
+      });
+      return;
+    }
+
+    if (result.status === "unauthorized" || result.status === "unauthenticated") {
       hadSessionRef.current = false;
+    }
+
+    // Never unmount the active studio workspace on transient Android resume network hiccups
+    if (background && result.status === "network_error") {
+      return;
     }
 
     setAuthState(result);
@@ -1422,14 +1448,14 @@ export default function Admin() {
     };
   }, []);
 
-  // Re-verify session when returning to the tab so expired sessions are caught promptly
+  // Silently re-verify session when returning to the app without unmounting active editors or file picks
   useEffect(() => {
     if (authState.status !== "authenticated") return;
 
     const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === "visible") {
-        verifySession();
-      }
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastVerifiedAtRef.current < 15000) return;
+      verifySession(null, { background: true });
     };
 
     window.addEventListener("focus", handleVisibilityOrFocus);

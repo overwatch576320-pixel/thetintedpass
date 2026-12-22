@@ -587,7 +587,7 @@ export default function MediaLibrary({
                 ref={fileInputRef}
                 id="media-direct-file-input"
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                 disabled={isUploading}
                 style={{ display: "none" }}
                 onChange={(e) => handleLocalFilePick(e.target.files?.[0])}
