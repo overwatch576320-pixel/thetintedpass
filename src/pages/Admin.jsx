@@ -993,6 +993,7 @@ function AdminStudioWorkspace({ admin, onSignOut, onSessionInvalidated }) {
             <AdminDashboard
               admin={admin}
               content={draftContent}
+              sketchbook={sketchbookDraft}
               enquiries={recentEnquiries}
               enquiriesSummary={enquiriesSummary}
               backendStatus={backendStatus}

@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  ArrowUpRight,
   BookOpen,
   Compass,
   FileText,
@@ -12,6 +13,7 @@ import {
   Sparkles,
   UploadCloud,
 } from "lucide-react";
+import StudioTelemetryCharts from "./StudioTelemetryCharts";
 
 function formatDisplayDate(iso) {
   if (!iso) return "Not yet recorded";
@@ -28,6 +30,7 @@ function formatDisplayDate(iso) {
 export default function AdminDashboard({
   admin,
   content,
+  sketchbook,
   enquiries,
   enquiriesSummary = { total: 0, new: 0, contacted: 0, resolved: 0 },
   backendStatus,
@@ -106,30 +109,55 @@ export default function AdminDashboard({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-      {/* Editorial Welcome Banner */}
-      <section className="tp-card tp-card-atelier">
-        <div className="tp-card-header" style={{ marginBottom: "10px" }}>
-          <div>
-            <div className="tp-studio-brand-eyebrow" style={{ marginBottom: "6px" }}>
+      {/* Editorial Obsidian Showcase Hero */}
+      <section className="tp-card tp-atelier-obsidian">
+        <div className="tp-card-header" style={{ marginBottom: "14px" }}>
+          <div style={{ minWidth: 0, flex: "1 1 320px" }}>
+            <div
+              className="tp-studio-brand-eyebrow"
+              style={{ marginBottom: "8px", color: "var(--studio-ice)", letterSpacing: "0.18em" }}
+            >
               ATELIER PUBLISHING WORKSPACE · PHONE &amp; DESKTOP
             </div>
-            <h2 className="tp-card-title" style={{ fontSize: "clamp(22px, 4vw, 26px)" }}>
+            <h2
+              className="tp-card-title"
+              style={{
+                fontSize: "clamp(26px, 5vw, 34px)",
+                color: "#FAF8F5",
+                letterSpacing: "-0.025em",
+                lineHeight: 1.04,
+              }}
+            >
               Welcome back, {admin?.name || admin?.email || "Studio Director"}
             </h2>
-            <p className="tp-card-desc" style={{ maxWidth: "660px" }}>
-              Edit copy, journeys, and HTTPS/ImageKit assets for <strong>The Tinted Pass</strong>.
-              Save drafts permanently to Cloudflare D1, review them in Preview, and publish to update
-              the public website without editing source code.
+            <p
+              className="tp-card-desc"
+              style={{ maxWidth: "620px", color: "rgba(250, 248, 245, 0.72)", marginTop: "8px" }}
+            >
+              Edit editorial copy, Ladakh itineraries, and ImageKit visuals for{" "}
+              <strong style={{ color: "#FAF8F5" }}>The Tinted Pass</strong>. Drafts save safely to
+              Cloudflare D1 and go live on publish.
             </p>
           </div>
           <div className="tp-hero-actions" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <button type="button" className="tp-btn" onClick={onRefreshBackend}>
+            <button type="button" className="tp-btn tp-btn-glass-dark" onClick={onRefreshBackend}>
               Refresh Status
             </button>
-            <button type="button" className="tp-btn tp-btn-primary" onClick={onOpenPreview}>
+            <button type="button" className="tp-btn tp-btn-coral" onClick={onOpenPreview}>
               Preview Draft
+              <ArrowUpRight size={14} />
             </button>
           </div>
+        </div>
+
+        <div className="tp-dotted-row dark">
+          <span className="tp-dotted-label dark" style={{ fontFamily: "var(--font-mono)", fontSize: "10.5px" }}>
+            D1 PIPELINE
+          </span>
+          <span className="tp-dotted-leader dark" aria-hidden="true" />
+          <span className="tp-dotted-val dark">
+            {publishedVersion ? `Live v${publishedVersion}` : "Ready"} · {configuredAssets}/{assetList.length} Slots
+          </span>
         </div>
       </section>
 
@@ -203,7 +231,7 @@ export default function AdminDashboard({
       <div className="tp-grid-3 tp-status-grid">
         <div className="tp-card">
           <div className="tp-card-header" style={{ marginBottom: "8px" }}>
-            <h3 className="tp-card-title" style={{ fontSize: "17px" }}>
+            <h3 className="tp-card-title" style={{ fontSize: "19px" }}>
               Backend Connection
             </h3>
             <span className={`tp-pill ${backendStatus.backendConnected ? "success" : "danger"}`}>
@@ -219,7 +247,7 @@ export default function AdminDashboard({
 
         <div className="tp-card">
           <div className="tp-card-header" style={{ marginBottom: "8px" }}>
-            <h3 className="tp-card-title" style={{ fontSize: "17px" }}>
+            <h3 className="tp-card-title" style={{ fontSize: "19px" }}>
               Website Publishing Status
             </h3>
             <span
@@ -238,7 +266,7 @@ export default function AdminDashboard({
 
         <div className="tp-card">
           <div className="tp-card-header" style={{ marginBottom: "8px" }}>
-            <h3 className="tp-card-title" style={{ fontSize: "17px" }}>
+            <h3 className="tp-card-title" style={{ fontSize: "19px" }}>
               Draft &amp; Sync Status
             </h3>
             <span
@@ -260,6 +288,14 @@ export default function AdminDashboard({
           </p>
         </div>
       </div>
+
+      {/* Illuminated Editorial Telemetry & Analytics Charts */}
+      <StudioTelemetryCharts
+        enquiries={enquiries}
+        enquiriesSummary={enquiriesSummary}
+        content={content}
+        sketchbook={sketchbook}
+      />
 
       {/* Quick Links to Major Website Sections */}
       <section className="tp-card">
