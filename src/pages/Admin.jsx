@@ -19,6 +19,7 @@ import {
   Lock,
   LogOut,
   Menu,
+  Moon,
   RefreshCw,
   Save,
   Send,
@@ -26,6 +27,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Smartphone,
+  Sun,
   X,
 } from "lucide-react";
 import { defaultContent, mergePublishedContent, useSiteContent } from "../context/SiteContentContext";
@@ -92,11 +94,31 @@ function formatShortTime(iso) {
   }
 }
 
+const STUDIO_THEME_STORAGE_KEY = "ttp_admin_theme";
+
+function readInitialStudioTheme() {
+  try {
+    if (typeof window !== "undefined") {
+      const saved = window.localStorage.getItem(STUDIO_THEME_STORAGE_KEY);
+      if (saved === "dark" || saved === "light") return saved;
+    }
+  } catch {
+    // ignore storage access issues
+  }
+  return "light";
+}
+
 /**
  * Authenticated Editorial CMS Workspace.
  * Mounted ONLY after server-verified Cloudflare Access authentication succeeds.
  */
-function AdminStudioWorkspace({ admin, onSignOut, onSessionInvalidated }) {
+function AdminStudioWorkspace({
+  admin,
+  onSignOut,
+  onSessionInvalidated,
+  studioTheme = "light",
+  onToggleTheme,
+}) {
   const {
     content: publicSiteContent,
     enquiries: legacyEnquiries,
@@ -736,7 +758,7 @@ function AdminStudioWorkspace({ admin, onSignOut, onSessionInvalidated }) {
   const configuredSlotCount = assetSlots.filter((s) => Boolean(s?.src)).length;
 
   return (
-    <div className="tp-studio">
+    <div className="tp-studio" data-studio-theme={studioTheme}>
       {/* Mobile Slide-out Backdrop */}
       <div
         className={`tp-mobile-drawer-backdrop ${isMobileNavOpen ? "is-open" : ""}`}
@@ -832,7 +854,7 @@ function AdminStudioWorkspace({ admin, onSignOut, onSessionInvalidated }) {
         {/* Sticky Top Header */}
         <header className="tp-studio-topbar">
           <div className="tp-studio-topbar-row">
-            <div className="tp-studio-topbar-left">
+            <div className="tp-studio-topbar-left" style={{ flex: "1 1 auto" }}>
               <button
                 type="button"
                 className="tp-studio-mobile-menu-btn"
@@ -841,7 +863,7 @@ function AdminStudioWorkspace({ admin, onSignOut, onSessionInvalidated }) {
               >
                 <Menu size={18} />
               </button>
-              <div style={{ minWidth: 0 }}>
+              <div style={{ minWidth: 0, flex: 1 }}>
                 <h2 className="tp-studio-page-heading">{PAGE_TITLES[activeNav] || "Studio"}</h2>
                 <div className="tp-studio-status-row" style={{ marginTop: "4px" }}>
                   <span className={`tp-pill ${backendStatus.backendConnected ? "success" : "danger"}`}>
@@ -858,45 +880,60 @@ function AdminStudioWorkspace({ admin, onSignOut, onSessionInvalidated }) {
               </div>
             </div>
 
-            <div className="tp-studio-topbar-actions desktop-only">
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
               <button
                 type="button"
-                className="tp-btn"
-                disabled={
-                  activeNav === "sketchbook"
-                    ? isSavingSketchbook || isPublishingSketchbook
-                    : isSavingDraft || isPublishing
-                }
-                onClick={() =>
-                  activeNav === "sketchbook" ? handleSaveSketchbookDraft() : handleSaveDraft()
-                }
+                className="tp-theme-toggle-btn"
+                onClick={onToggleTheme}
+                aria-label={studioTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+                title={studioTheme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
               >
-                <Save size={14} />
-                {(activeNav === "sketchbook" ? isSavingSketchbook : isSavingDraft)
-                  ? "Saving..."
-                  : "Save Draft"}
+                {studioTheme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+                <span className="tp-theme-toggle-label">
+                  {studioTheme === "dark" ? "Light" : "Dark"}
+                </span>
               </button>
-              <button type="button" className="tp-btn" onClick={() => setIsPreviewOpen(true)}>
-                <Eye size={14} />
-                Preview Draft
-              </button>
-              <button
-                type="button"
-                className="tp-btn tp-btn-accent"
-                disabled={
-                  activeNav === "sketchbook"
-                    ? isPublishingSketchbook || isSavingSketchbook
-                    : isPublishing || isSavingDraft
-                }
-                onClick={activeNav === "sketchbook" ? handlePublishSketchbook : handlePublish}
-              >
-                <Send size={14} />
-                {(activeNav === "sketchbook" ? isPublishingSketchbook : isPublishing)
-                  ? "Publishing..."
-                  : (activeNav === "sketchbook" ? hasUnsavedSketchbookChanges : hasUnsavedChanges)
-                  ? "Save & Publish"
-                  : "Publish"}
-              </button>
+
+              <div className="tp-studio-topbar-actions desktop-only">
+                <button
+                  type="button"
+                  className="tp-btn"
+                  disabled={
+                    activeNav === "sketchbook"
+                      ? isSavingSketchbook || isPublishingSketchbook
+                      : isSavingDraft || isPublishing
+                  }
+                  onClick={() =>
+                    activeNav === "sketchbook" ? handleSaveSketchbookDraft() : handleSaveDraft()
+                  }
+                >
+                  <Save size={14} />
+                  {(activeNav === "sketchbook" ? isSavingSketchbook : isSavingDraft)
+                    ? "Saving..."
+                    : "Save Draft"}
+                </button>
+                <button type="button" className="tp-btn" onClick={() => setIsPreviewOpen(true)}>
+                  <Eye size={14} />
+                  Preview Draft
+                </button>
+                <button
+                  type="button"
+                  className="tp-btn tp-btn-accent"
+                  disabled={
+                    activeNav === "sketchbook"
+                      ? isPublishingSketchbook || isSavingSketchbook
+                      : isPublishing || isSavingDraft
+                  }
+                  onClick={activeNav === "sketchbook" ? handlePublishSketchbook : handlePublish}
+                >
+                  <Send size={14} />
+                  {(activeNav === "sketchbook" ? isPublishingSketchbook : isPublishing)
+                    ? "Publishing..."
+                    : (activeNav === "sketchbook" ? hasUnsavedSketchbookChanges : hasUnsavedChanges)
+                    ? "Save & Publish"
+                    : "Publish"}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1303,6 +1340,32 @@ export default function Admin() {
   const [pendingRecoveryAdmin, setPendingRecoveryAdmin] = useState(null);
   const [copiedKeyOrCodes, setCopiedKeyOrCodes] = useState("");
   const [installPromptEvent, setInstallPromptEvent] = useState(null);
+  const [studioTheme, setStudioTheme] = useState(() => readInitialStudioTheme());
+
+  const toggleStudioTheme = useCallback(() => {
+    setStudioTheme((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      try {
+        if (typeof window !== "undefined") {
+          window.localStorage.setItem(STUDIO_THEME_STORAGE_KEY, next);
+        }
+      } catch {
+        // ignore storage restrictions
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) return undefined;
+    const prevColor = meta.getAttribute("content") || "#e9e5dc";
+    meta.setAttribute("content", studioTheme === "dark" ? "#0c0d11" : "#efece6");
+    return () => {
+      meta.setAttribute("content", prevColor);
+    };
+  }, [studioTheme]);
 
   const clearTransientMfaState = useCallback(() => {
     setMfaChallengeToken("");
@@ -1703,6 +1766,8 @@ export default function Admin() {
         admin={authState.admin}
         onSignOut={handleSignOut}
         onSessionInvalidated={handleSessionInvalidated}
+        studioTheme={studioTheme}
+        onToggleTheme={toggleStudioTheme}
       />
     );
   }
@@ -2164,8 +2229,19 @@ export default function Admin() {
   };
 
   return (
-    <div className="tp-studio tp-studio-auth-shell">
+    <div className="tp-studio tp-studio-auth-shell" data-studio-theme={studioTheme}>
       <div className="tp-studio-auth-card">
+        <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: "6px" }}>
+          <button
+            type="button"
+            className="tp-theme-toggle-btn"
+            onClick={toggleStudioTheme}
+            aria-label={studioTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            {studioTheme === "dark" ? <Sun size={14} /> : <Moon size={14} />}
+            <span>{studioTheme === "dark" ? "Light Mode" : "Dark Mode"}</span>
+          </button>
+        </div>
         {renderStatusCard()}
         {installPromptEvent && (
           <div style={{ marginTop: "14px" }}>

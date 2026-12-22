@@ -183,7 +183,7 @@ export default function StudioTelemetryCharts({
                   y1={y}
                   x2={chartW - padX}
                   y2={y}
-                  stroke="rgba(18, 19, 22, 0.08)"
+                  stroke="var(--studio-chart-grid, rgba(18, 19, 22, 0.08))"
                   strokeDasharray="2 3"
                   strokeWidth="1"
                 />
