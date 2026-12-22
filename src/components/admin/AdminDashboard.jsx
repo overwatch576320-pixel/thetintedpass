@@ -105,15 +105,15 @@ export default function AdminDashboard({
   const lastPublishedAt = publishedMeta?.publishedAt || backendStatus.lastPublishedAt;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
       {/* Editorial Welcome Banner */}
-      <section className="tp-card" style={{ background: "var(--studio-surface-soft)" }}>
+      <section className="tp-card tp-card-atelier">
         <div className="tp-card-header" style={{ marginBottom: "10px" }}>
           <div>
             <div className="tp-studio-brand-eyebrow" style={{ marginBottom: "6px" }}>
-              ATELIER PUBLISHING WORKSPACE
+              ATELIER PUBLISHING WORKSPACE · PHONE &amp; DESKTOP
             </div>
-            <h2 className="tp-card-title" style={{ fontSize: "26px" }}>
+            <h2 className="tp-card-title" style={{ fontSize: "clamp(22px, 4vw, 26px)" }}>
               Welcome back, {admin?.name || admin?.email || "Studio Director"}
             </h2>
             <p className="tp-card-desc" style={{ maxWidth: "660px" }}>
@@ -122,12 +122,12 @@ export default function AdminDashboard({
               the public website without editing source code.
             </p>
           </div>
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <div className="tp-hero-actions" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
             <button type="button" className="tp-btn" onClick={onRefreshBackend}>
-              Refresh Backend Status
+              Refresh Status
             </button>
             <button type="button" className="tp-btn tp-btn-primary" onClick={onOpenPreview}>
-              Preview Draft Changes
+              Preview Draft
             </button>
           </div>
         </div>
@@ -200,7 +200,7 @@ export default function AdminDashboard({
       )}
 
       {/* Publishing & Backend Status Grid */}
-      <div className="tp-grid-3">
+      <div className="tp-grid-3 tp-status-grid">
         <div className="tp-card">
           <div className="tp-card-header" style={{ marginBottom: "8px" }}>
             <h3 className="tp-card-title" style={{ fontSize: "17px" }}>
@@ -272,7 +272,7 @@ export default function AdminDashboard({
           </div>
         </div>
 
-        <div className="tp-grid-auto">
+        <div className="tp-quick-grid">
           {quickSections.map((section) => {
             const Icon = section.icon;
             return (
@@ -280,16 +280,15 @@ export default function AdminDashboard({
                 key={section.id}
                 type="button"
                 onClick={() => onNavigate(section.id)}
-                className="tp-card"
+                className="tp-card tp-card-interactive"
                 style={{
                   textAlign: "left",
                   cursor: "pointer",
-                  padding: "16px",
+                  padding: "14px",
                   background: "var(--studio-surface-soft)",
                   display: "flex",
                   flexDirection: "column",
-                  gap: "8px",
-                  transition: "border-color 0.15s ease, transform 0.15s ease",
+                  gap: "6px",
                 }}
               >
                 <div
@@ -297,6 +296,7 @@ export default function AdminDashboard({
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "space-between",
+                    gap: "6px",
                     width: "100%",
                   }}
                 >
@@ -304,18 +304,31 @@ export default function AdminDashboard({
                     style={{
                       display: "inline-flex",
                       alignItems: "center",
-                      gap: "8px",
+                      gap: "7px",
                       fontWeight: 600,
-                      fontSize: "14px",
+                      fontSize: "13.5px",
                       color: "var(--studio-ink)",
+                      minWidth: 0,
                     }}
                   >
-                    <Icon size={16} color="var(--studio-earth)" />
-                    {section.title}
+                    <Icon size={15} color="var(--studio-earth)" style={{ flexShrink: 0 }} />
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {section.title}
+                    </span>
                   </span>
-                  <ArrowRight size={14} color="var(--studio-ink-muted)" />
+                  <ArrowRight size={13} color="var(--studio-ink-muted)" style={{ flexShrink: 0 }} />
                 </div>
-                <span style={{ fontSize: "12px", color: "var(--studio-ink-muted)", lineHeight: 1.45 }}>
+                <span
+                  style={{
+                    fontSize: "11.5px",
+                    color: "var(--studio-ink-muted)",
+                    lineHeight: 1.4,
+                    display: "-webkit-box",
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: "vertical",
+                    overflow: "hidden",
+                  }}
+                >
                   {section.desc}
                 </span>
               </button>
@@ -405,7 +418,7 @@ export default function AdminDashboard({
             </button>
           </div>
 
-          <div className="tp-grid-2" style={{ gap: "10px" }}>
+          <div className="tp-media-overview-grid">
             {assetList.slice(0, 4).map((slot) => (
               <div
                 key={slot.id}

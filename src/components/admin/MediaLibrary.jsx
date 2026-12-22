@@ -1100,7 +1100,7 @@ export default function MediaLibrary({
               {filteredAssets.map((asset) => (
                 <article
                   key={asset.id}
-                  className="tp-card"
+                  className="tp-card tp-card-interactive"
                   data-media-id={asset.id}
                   style={{ padding: "14px", display: "flex", flexDirection: "column", gap: "10px" }}
                 >

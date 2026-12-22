@@ -316,7 +316,7 @@ export default function EnquiriesPanel({
         </div>
 
         {/* Summary Overview Counters */}
-        <div className="tp-grid-auto" style={{ gap: "10px" }}>
+        <div className="tp-kpi-grid">
           {[
             { label: "Total Enquiries", value: summary.total, tone: "neutral" },
             { label: "New", value: summary.new, tone: "warning" },
@@ -329,17 +329,18 @@ export default function EnquiriesPanel({
                 background: "var(--studio-surface)",
                 border: "1px solid var(--studio-border)",
                 borderRadius: "10px",
-                padding: "12px 14px",
+                padding: "11px 12px",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
                 gap: "8px",
+                minWidth: 0,
               }}
             >
-              <span style={{ fontSize: "12.5px", color: "var(--studio-ink-muted)", fontWeight: 600 }}>
+              <span style={{ fontSize: "12px", color: "var(--studio-ink-muted)", fontWeight: 600 }}>
                 {stat.label}
               </span>
-              <span className={`tp-pill ${stat.tone}`} style={{ fontSize: "12px", fontWeight: 700 }}>
+              <span className={`tp-pill ${stat.tone}`} style={{ fontSize: "11.5px", fontWeight: 700 }}>
                 {stat.value}
               </span>
             </div>
@@ -349,8 +350,8 @@ export default function EnquiriesPanel({
 
       {/* Search, Status, Date Range & Sort Bar */}
       <section className="tp-card" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-        <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
-          <div style={{ position: "relative", flex: "1 1 240px" }}>
+        <div className="tp-filter-row">
+          <div style={{ position: "relative", flex: "1 1 240px", minWidth: 0 }}>
             <Search
               size={15}
               style={{
@@ -377,7 +378,7 @@ export default function EnquiriesPanel({
             id="enquiries-sort-select"
             aria-label="Sort enquiries"
             className="tp-select"
-            style={{ width: "auto", minWidth: "155px" }}
+            style={{ width: "auto", minWidth: "145px" }}
             value={sortOrder}
             onChange={(e) => {
               setPage(1);
@@ -421,15 +422,17 @@ export default function EnquiriesPanel({
             ))}
           </div>
 
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
-            <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "var(--studio-ink-muted)" }}>
-              <Calendar size={13} />
-              From
+          <div className="tp-date-range-row" style={{ width: "100%" }}>
+            <label className="tp-date-field">
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                <Calendar size={13} />
+                From
+              </span>
               <input
                 id="enquiries-date-from"
                 type="date"
                 className="tp-input"
-                style={{ width: "auto", minHeight: "32px", padding: "4px 8px" }}
+                style={{ width: "auto", minHeight: "36px", padding: "5px 9px" }}
                 value={fromDate}
                 onChange={(e) => {
                   setPage(1);
@@ -437,13 +440,13 @@ export default function EnquiriesPanel({
                 }}
               />
             </label>
-            <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "var(--studio-ink-muted)" }}>
-              To
+            <label className="tp-date-field">
+              <span>To</span>
               <input
                 id="enquiries-date-to"
                 type="date"
                 className="tp-input"
-                style={{ width: "auto", minHeight: "32px", padding: "4px 8px" }}
+                style={{ width: "auto", minHeight: "36px", padding: "5px 9px" }}
                 value={toDate}
                 onChange={(e) => {
                   setPage(1);

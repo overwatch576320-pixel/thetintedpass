@@ -831,72 +831,100 @@ function AdminStudioWorkspace({ admin, onSignOut, onSessionInvalidated }) {
       <div className="tp-studio-main">
         {/* Sticky Top Header */}
         <header className="tp-studio-topbar">
-          <div className="tp-studio-topbar-left">
-            <button
-              type="button"
-              className="tp-studio-mobile-menu-btn"
-              onClick={() => setIsMobileNavOpen(true)}
-              aria-label="Open studio navigation"
-            >
-              <Menu size={18} />
-            </button>
-            <div>
-              <h2 className="tp-studio-page-heading">{PAGE_TITLES[activeNav] || "Studio"}</h2>
-              <div className="tp-studio-status-row" style={{ marginTop: "4px" }}>
-                <span className={`tp-pill ${backendStatus.backendConnected ? "success" : "danger"}`}>
-                  {backendStatus.backendConnected ? "Backend Connected" : "Worker Offline"}
-                </span>
-                {(activeNav === "sketchbook" ? hasUnsavedSketchbookChanges : hasUnsavedChanges) && (
-                  <span className="tp-pill warning">Unsaved Changes</span>
-                )}
-                {!(activeNav === "sketchbook" ? hasUnsavedSketchbookChanges : hasUnsavedChanges) &&
-                  (activeNav === "sketchbook" ? hasUnpublishedSketchbookChanges : hasUnpublishedChanges) && (
-                    <span className="tp-pill warning">Unpublished Draft</span>
+          <div className="tp-studio-topbar-row">
+            <div className="tp-studio-topbar-left">
+              <button
+                type="button"
+                className="tp-studio-mobile-menu-btn"
+                onClick={() => setIsMobileNavOpen(true)}
+                aria-label="Open studio navigation"
+              >
+                <Menu size={18} />
+              </button>
+              <div style={{ minWidth: 0 }}>
+                <h2 className="tp-studio-page-heading">{PAGE_TITLES[activeNav] || "Studio"}</h2>
+                <div className="tp-studio-status-row" style={{ marginTop: "4px" }}>
+                  <span className={`tp-pill ${backendStatus.backendConnected ? "success" : "danger"}`}>
+                    {backendStatus.backendConnected ? "Backend Connected" : "Worker Offline"}
+                  </span>
+                  {(activeNav === "sketchbook" ? hasUnsavedSketchbookChanges : hasUnsavedChanges) && (
+                    <span className="tp-pill warning">Unsaved Changes</span>
                   )}
+                  {!(activeNav === "sketchbook" ? hasUnsavedSketchbookChanges : hasUnsavedChanges) &&
+                    (activeNav === "sketchbook" ? hasUnpublishedSketchbookChanges : hasUnpublishedChanges) && (
+                      <span className="tp-pill warning">Unpublished Draft</span>
+                    )}
+                </div>
               </div>
+            </div>
+
+            <div className="tp-studio-topbar-actions desktop-only">
+              <button
+                type="button"
+                className="tp-btn"
+                disabled={
+                  activeNav === "sketchbook"
+                    ? isSavingSketchbook || isPublishingSketchbook
+                    : isSavingDraft || isPublishing
+                }
+                onClick={() =>
+                  activeNav === "sketchbook" ? handleSaveSketchbookDraft() : handleSaveDraft()
+                }
+              >
+                <Save size={14} />
+                {(activeNav === "sketchbook" ? isSavingSketchbook : isSavingDraft)
+                  ? "Saving..."
+                  : "Save Draft"}
+              </button>
+              <button type="button" className="tp-btn" onClick={() => setIsPreviewOpen(true)}>
+                <Eye size={14} />
+                Preview Draft
+              </button>
+              <button
+                type="button"
+                className="tp-btn tp-btn-accent"
+                disabled={
+                  activeNav === "sketchbook"
+                    ? isPublishingSketchbook || isSavingSketchbook
+                    : isPublishing || isSavingDraft
+                }
+                onClick={activeNav === "sketchbook" ? handlePublishSketchbook : handlePublish}
+              >
+                <Send size={14} />
+                {(activeNav === "sketchbook" ? isPublishingSketchbook : isPublishing)
+                  ? "Publishing..."
+                  : (activeNav === "sketchbook" ? hasUnsavedSketchbookChanges : hasUnsavedChanges)
+                  ? "Save & Publish"
+                  : "Publish"}
+              </button>
             </div>
           </div>
 
-          <div className="tp-studio-topbar-actions desktop-only">
-            <button
-              type="button"
-              className="tp-btn"
-              disabled={
-                activeNav === "sketchbook"
-                  ? isSavingSketchbook || isPublishingSketchbook
-                  : isSavingDraft || isPublishing
+          {/* Phone Quick-Nav Horizontal Pill Strip */}
+          <nav className="tp-mobile-quick-nav" aria-label="Quick Studio Navigation">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const active = activeNav === item.id;
+              let badge = null;
+              if (item.id === "enquiries" && enquiriesSummary.total > 0) {
+                badge = enquiriesSummary.new > 0 ? `${enquiriesSummary.new}` : `${enquiriesSummary.total}`;
+              } else if (item.id === "sketchbook") {
+                badge = "5";
               }
-              onClick={() =>
-                activeNav === "sketchbook" ? handleSaveSketchbookDraft() : handleSaveDraft()
-              }
-            >
-              <Save size={14} />
-              {(activeNav === "sketchbook" ? isSavingSketchbook : isSavingDraft)
-                ? "Saving..."
-                : "Save Draft"}
-            </button>
-            <button type="button" className="tp-btn" onClick={() => setIsPreviewOpen(true)}>
-              <Eye size={14} />
-              Preview Draft
-            </button>
-            <button
-              type="button"
-              className="tp-btn tp-btn-accent"
-              disabled={
-                activeNav === "sketchbook"
-                  ? isPublishingSketchbook || isSavingSketchbook
-                  : isPublishing || isSavingDraft
-              }
-              onClick={activeNav === "sketchbook" ? handlePublishSketchbook : handlePublish}
-            >
-              <Send size={14} />
-              {(activeNav === "sketchbook" ? isPublishingSketchbook : isPublishing)
-                ? "Publishing..."
-                : (activeNav === "sketchbook" ? hasUnsavedSketchbookChanges : hasUnsavedChanges)
-                ? "Save & Publish"
-                : "Publish"}
-            </button>
-          </div>
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleNavigate(item.id)}
+                  className={`tp-mobile-quick-pill ${active ? "active" : ""}`}
+                >
+                  <Icon size={14} />
+                  <span>{item.id === "content" ? "Content" : item.id === "settings" ? "Settings" : item.label}</span>
+                  {badge !== null && <span className="tp-mobile-quick-badge">{badge}</span>}
+                </button>
+              );
+            })}
+          </nav>
         </header>
 
         {/* Scrollable Workspace Content */}

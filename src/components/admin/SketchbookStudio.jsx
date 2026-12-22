@@ -540,10 +540,7 @@ export default function SketchbookStudio({
               </div>
             </div>
 
-            <div
-              className="tp-grid-auto"
-              style={{ gridTemplateColumns: "repeat(auto-fill, minmax(185px, 1fr))" }}
-            >
+            <div className="tp-book-grid">
               {books.map((book) => {
                 const isSelected = book.id === activeBook.id;
                 return (
@@ -556,13 +553,14 @@ export default function SketchbookStudio({
                       setEditingPageId(null);
                       setConfirmDeletePageId(null);
                     }}
-                    className="tp-card"
+                    className="tp-card tp-card-interactive"
                     style={{
-                      padding: "12px",
+                      padding: "10px",
                       textAlign: "left",
                       cursor: "pointer",
                       background: isSelected ? "var(--studio-surface)" : "var(--studio-surface-soft)",
                       borderColor: isSelected ? "var(--studio-cobalt)" : "var(--studio-border)",
+                      boxShadow: isSelected ? "0 0 0 2px rgba(0, 114, 188, 0.14)" : undefined,
                       display: "flex",
                       flexDirection: "column",
                       gap: "8px",
