@@ -263,7 +263,7 @@ const defaultContent = {
   // Global Header & Geo Strip
   seasonalLabel: "ATELIER SEASON 2026",
   geoStrip: "LADAKH, TRANS-HIMALAYAS · 34°09′09″ N, 77°34′30″ E · 3,500M - 5,360M",
-  headerWordmark: "TTHE TINTED PASS",
+  headerWordmark: "THE TINTED PASS",
 
   // Page 01 — Home
   heroHeading: "Beyond Generic Sightseeing",

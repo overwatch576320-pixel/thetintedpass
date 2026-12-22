@@ -91,7 +91,7 @@ export default function SiteLayout({ children }) {
             className="site-brand-logo"
           />
           <div className="site-brand-wordmark">
-            <span>TTHE</span>
+            <span>THE</span>
             <span>TINTED</span>
             <span>PASS</span>
           </div>

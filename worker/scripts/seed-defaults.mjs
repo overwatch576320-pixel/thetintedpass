@@ -209,7 +209,7 @@ export async function buildCuratedSeedDocuments() {
   const contentDoc = {
     seasonalLabel: "ATELIER SEASON 2026",
     geoStrip: "LADAKH, TRANS-HIMALAYAS · 34°09′09″ N, 77°34′30″ E · 3,500M - 5,360M",
-    headerWordmark: "TTHE TINTED PASS",
+    headerWordmark: "THE TINTED PASS",
     heroHeading: "Beyond Generic Sightseeing",
     heroParagraph:
       "Curated, art-led expeditions across the mountain sanctuaries, ancient mural monasteries, and ultramarine salt lakes of Ladakh. We explore with sketchbooks, sable brushes, and pure Himalayan mineral pigments.",
