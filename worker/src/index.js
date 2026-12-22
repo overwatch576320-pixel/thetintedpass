@@ -1,4 +1,5 @@
 import { handleAdminRequest } from "./routes/admin.js";
+import { handlePublicAnalytics } from "./routes/analytics.js";
 import { handleGetContent } from "./routes/content.js";
 import { handlePublicEnquiries } from "./routes/enquiries.js";
 import { handleHealth } from "./routes/health.js";
@@ -55,6 +56,10 @@ export default {
 
       if (pathname === "/api/enquiries") {
         return await handlePublicEnquiries(request, env);
+      }
+
+      if (pathname === "/api/analytics/pageview") {
+        return await handlePublicAnalytics(request, env);
       }
 
       // Administrative routes (independently authenticated via Worker D1 sessions & CSRF protection)

@@ -849,6 +849,7 @@ test("D1-Live: Fresh DB migrations (0001 + 0002), FK constraints, real seeding &
       "0002_cms_refinements.sql",
       "0003_media_library.sql",
       "0004_enquiries_management.sql",
+      "0005_visitor_analytics.sql",
     ]);
 
     // Verify FK enforcement rejects bogus actor_id when foreign keys are enabled

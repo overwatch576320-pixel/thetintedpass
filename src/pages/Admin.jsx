@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertTriangle,
+  BarChart3,
   BookOpen,
   Check,
   CheckCircle2,
@@ -32,6 +33,7 @@ import {
 } from "lucide-react";
 import { defaultContent, mergePublishedContent, useSiteContent } from "../context/SiteContentContext";
 import {
+  fetchAdminAnalytics,
   fetchAdminContent,
   fetchAdminEnquiries,
   fetchAdminMedia,
@@ -60,6 +62,7 @@ import {
   verifyAdminMfaChallenge,
 } from "../lib/adminAuth";
 import AdminDashboard from "../components/admin/AdminDashboard";
+import AudienceAnalyticsPanel from "../components/admin/AudienceAnalyticsPanel";
 import WebsiteContentEditor from "../components/admin/WebsiteContentEditor";
 import SketchbookStudio from "../components/admin/SketchbookStudio";
 import MediaLibrary from "../components/admin/MediaLibrary";
@@ -72,6 +75,7 @@ const NAV_ITEMS = [
   { id: "content", label: "Website Content", icon: FileText, group: "PUBLISHING" },
   { id: "sketchbook", label: "Sketchbook", icon: BookOpen, group: "PUBLISHING" },
   { id: "media", label: "Media Library", icon: ImageIcon, group: "PUBLISHING" },
+  { id: "audience", label: "Audience", icon: BarChart3, group: "OPERATIONS" },
   { id: "enquiries", label: "Enquiries", icon: Inbox, group: "OPERATIONS" },
   { id: "settings", label: "Website Settings", icon: Settings, group: "OPERATIONS" },
 ];
@@ -81,6 +85,7 @@ const PAGE_TITLES = {
   content: "Website Content Editor",
   sketchbook: "Atelier 5-Book Sketchbook",
   media: "Visual Media Library",
+  audience: "Audience & Traffic Telemetry",
   enquiries: "Private Enquiries Desk",
   settings: "Website Settings",
 };
@@ -181,6 +186,32 @@ function AdminStudioWorkspace({
   });
   const [recentEnquiries, setRecentEnquiries] = useState([]);
 
+  const [analyticsDays, setAnalyticsDays] = useState(30);
+  const [analyticsState, setAnalyticsState] = useState({
+    data: null,
+    loading: true,
+    error: null,
+  });
+
+  const refreshAnalytics = useCallback(
+    async (days = 30, signal = null) => {
+      setAnalyticsDays(days);
+      setAnalyticsState((prev) => ({ ...prev, loading: true, error: null }));
+      const res = await fetchAdminAnalytics({ days, signal });
+      if (res.aborted) return;
+      if (res.authError) {
+        onSessionInvalidated(res.error);
+        return;
+      }
+      setAnalyticsState(
+        res.ok
+          ? { data: res, loading: false, error: null }
+          : { data: null, loading: false, error: res.error || "Unable to load analytics." }
+      );
+    },
+    [onSessionInvalidated]
+  );
+
   const handleEnquirySummaryChange = useCallback((nextSummary, latestRows = null) => {
     if (nextSummary) setEnquiriesSummary(nextSummary);
     if (Array.isArray(latestRows)) setRecentEnquiries(latestRows);
@@ -253,12 +284,13 @@ function AdminStudioWorkspace({
   const loadWorkspaceData = useCallback(
     async (signal = null, { preserveDirtyDraft = false } = {}) => {
       setIsLoadingD1(true);
-      const [overview, adminRes, mediaRes, enquiriesRes, sketchbookRes] = await Promise.all([
+      const [overview, adminRes, mediaRes, enquiriesRes, sketchbookRes, analyticsRes] = await Promise.all([
         fetchBackendOverview({ signal }),
         fetchAdminContent({ signal }),
         fetchAdminMedia({}, { signal }),
         fetchAdminEnquiries({ page: 1, pageSize: 4 }, { signal }),
         fetchAdminSketchbook({ signal }),
+        fetchAdminAnalytics({ days: analyticsDays, signal }),
       ]);
 
       if (signal?.aborted || adminRes.aborted) {
@@ -330,6 +362,14 @@ function AdminStudioWorkspace({
       if (enquiriesRes && !enquiriesRes.aborted && enquiriesRes.ok) {
         setEnquiriesSummary(enquiriesRes.summary);
         setRecentEnquiries(enquiriesRes.enquiries);
+      }
+
+      if (analyticsRes && !analyticsRes.aborted) {
+        setAnalyticsState(
+          analyticsRes.ok
+            ? { data: analyticsRes, loading: false, error: null }
+            : { data: null, loading: false, error: analyticsRes.error || "Unable to load analytics." }
+        );
       }
 
       if (mediaRes && !mediaRes.aborted) {
@@ -1031,6 +1071,7 @@ function AdminStudioWorkspace({
               admin={admin}
               content={draftContent}
               sketchbook={sketchbookDraft}
+              analytics={analyticsState.data}
               enquiries={recentEnquiries}
               enquiriesSummary={enquiriesSummary}
               backendStatus={backendStatus}
@@ -1106,6 +1147,18 @@ function AdminStudioWorkspace({
               onSummaryChange={handleEnquirySummaryChange}
               onSessionInvalidated={onSessionInvalidated}
               triggerNotice={triggerNotice}
+            />
+          )}
+
+          {activeNav === "audience" && (
+            <AudienceAnalyticsPanel
+              analytics={analyticsState.data}
+              loading={analyticsState.loading}
+              error={analyticsState.error}
+              selectedDays={analyticsDays}
+              onChangeDays={(d) => refreshAnalytics(d)}
+              onRefresh={(d) => refreshAnalytics(d)}
+              backendStatus={backendStatus}
             />
           )}
 

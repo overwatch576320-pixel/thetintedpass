@@ -167,3 +167,24 @@ CREATE TABLE IF NOT EXISTS rate_limits (
 
 CREATE INDEX IF NOT EXISTS idx_rate_limits_reset
   ON rate_limits(window_reset_at);
+
+-- 8. First-Party Visitor Analytics (privacy-first Edge country & route telemetry, zero raw IPs/cookies)
+CREATE TABLE IF NOT EXISTS page_views (
+  id TEXT PRIMARY KEY,
+  path TEXT NOT NULL,
+  country TEXT NOT NULL DEFAULT 'Unknown',
+  city TEXT,
+  referrer_host TEXT NOT NULL DEFAULT 'direct',
+  device_type TEXT NOT NULL DEFAULT 'desktop' CHECK (device_type IN ('mobile', 'tablet', 'desktop')),
+  visitor_day_key TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_page_views_created
+  ON page_views(created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_page_views_country_created
+  ON page_views(country, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_page_views_path_created
+  ON page_views(path, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_page_views_day_visitor
+  ON page_views(visitor_day_key);

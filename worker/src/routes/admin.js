@@ -24,6 +24,7 @@ import {
   handlePostAdminPublish,
   handlePutAdminContent,
 } from "./adminContent.js";
+import { handleGetAdminAnalytics } from "./adminAnalytics.js";
 import { handleAdminEnquiriesRequest } from "./adminEnquiries.js";
 import { handleAdminMediaRequest } from "./adminMedia.js";
 import {
@@ -407,6 +408,10 @@ export async function handleAdminRequest(pathname, request, env) {
 
   if (pathname === "/api/admin/enquiries" || pathname.startsWith("/api/admin/enquiries/")) {
     return await handleAdminEnquiriesRequest(pathname, request, env, auth);
+  }
+
+  if (pathname === "/api/admin/analytics") {
+    return await handleGetAdminAnalytics(request, env);
   }
 
   if (pathname === "/api/admin/sketchbook") {

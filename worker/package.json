@@ -12,7 +12,7 @@
     "db:seed:local": "node scripts/seed-defaults.mjs",
     "db:provision-admin:local": "node scripts/provision-admin.mjs --local",
     "hash:password": "node scripts/hash-password.mjs",
-    "check": "node --check src/index.js src/middleware/requireAdmin.js src/routes/admin.js src/routes/adminContent.js src/routes/adminEnquiries.js src/routes/adminMedia.js src/routes/adminMfa.js src/routes/adminSketchbook.js src/routes/content.js src/routes/enquiries.js src/routes/health.js src/utils/contentSchema.js src/utils/cors.js src/utils/db.js src/utils/imagekitClient.js src/utils/mediaReferences.js src/utils/mediaValidation.js src/utils/mfa.js src/utils/password.js src/utils/qrSvg.js src/utils/rateLimit.js src/utils/response.js src/utils/security.js src/utils/seedService.js src/utils/sessionAuth.js scripts/seed-defaults.mjs scripts/hash-password.mjs scripts/provision-admin.mjs",
+    "check": "node --check src/index.js src/middleware/requireAdmin.js src/routes/admin.js src/routes/adminAnalytics.js src/routes/adminContent.js src/routes/adminEnquiries.js src/routes/adminMedia.js src/routes/adminMfa.js src/routes/adminSketchbook.js src/routes/analytics.js src/routes/content.js src/routes/enquiries.js src/routes/health.js src/utils/contentSchema.js src/utils/cors.js src/utils/db.js src/utils/imagekitClient.js src/utils/mediaReferences.js src/utils/mediaValidation.js src/utils/mfa.js src/utils/password.js src/utils/qrSvg.js src/utils/rateLimit.js src/utils/response.js src/utils/security.js src/utils/seedService.js src/utils/sessionAuth.js scripts/seed-defaults.mjs scripts/hash-password.mjs scripts/provision-admin.mjs",
     "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {

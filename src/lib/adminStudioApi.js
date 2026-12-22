@@ -960,3 +960,46 @@ export async function publishAdminSketchbook({ signal } = {}) {
 
   return normalizeAdminApiError(res, "Failed to publish Sketchbook to live website.");
 }
+
+export async function fetchAdminAnalytics({ days = 30, signal = null } = {}) {
+  const safeDays = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+  const res = await fetchJsonWithTimeout(
+    `${getApiBaseUrl()}/api/admin/analytics?days=${safeDays}`,
+    {
+      method: "GET",
+      credentials: "include",
+      redirect: "manual",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+      signal,
+    },
+    PROBE_TIMEOUT_MS
+  );
+
+  if (res.ok && res.data?.ok === true) {
+    return {
+      ok: true,
+      authError: false,
+      days: Number(res.data.days || safeDays),
+      generatedAt: res.data.generatedAt || new Date().toISOString(),
+      summary: res.data.summary || {
+        totalViews: 0,
+        uniqueVisitors: 0,
+        viewsToday: 0,
+        uniqueToday: 0,
+        enquiriesInPeriod: 0,
+        conversionRatePct: 0,
+      },
+      dailySeries: Array.isArray(res.data.dailySeries) ? res.data.dailySeries : [],
+      topCountries: Array.isArray(res.data.topCountries) ? res.data.topCountries : [],
+      topCities: Array.isArray(res.data.topCities) ? res.data.topCities : [],
+      topPages: Array.isArray(res.data.topPages) ? res.data.topPages : [],
+      topReferrers: Array.isArray(res.data.topReferrers) ? res.data.topReferrers : [],
+      deviceSplit: Array.isArray(res.data.deviceSplit) ? res.data.deviceSplit : [],
+      expeditionDemand: Array.isArray(res.data.expeditionDemand) ? res.data.expeditionDemand : [],
+      enquiryCountries: Array.isArray(res.data.enquiryCountries) ? res.data.enquiryCountries : [],
+    };
+  }
+
+  return normalizeAdminApiError(res, "Unable to load visitor analytics from D1.");
+}

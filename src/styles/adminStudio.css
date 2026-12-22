@@ -1506,12 +1506,21 @@
   }
 
   .tp-studio-topbar-row {
+    flex-wrap: nowrap;
     gap: 10px;
   }
 
+  .tp-studio-topbar-left {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+
   .tp-studio-page-heading {
-    font-size: 23px;
+    font-size: 21px;
     line-height: 1.08;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .tp-studio-topbar-actions.desktop-only {

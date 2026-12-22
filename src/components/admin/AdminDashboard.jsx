@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   ArrowUpRight,
+  BarChart3,
   BookOpen,
   Compass,
   FileText,
@@ -31,6 +32,7 @@ export default function AdminDashboard({
   admin,
   content,
   sketchbook,
+  analytics,
   enquiries,
   enquiriesSummary = { total: 0, new: 0, contacted: 0, resolved: 0 },
   backendStatus,
@@ -296,6 +298,52 @@ export default function AdminDashboard({
         content={content}
         sketchbook={sketchbook}
       />
+
+      {/* Business Reach & Visitor Countries Snapshot */}
+      <section className="tp-card">
+        <div className="tp-card-header" style={{ marginBottom: "12px" }}>
+          <div>
+            <div className="tp-studio-brand-eyebrow">BUSINESS REACH // VISITOR ANALYTICS</div>
+            <h3 className="tp-card-title">Visitors, Countries &amp; Conversion</h3>
+            <p className="tp-card-desc">
+              {analytics?.summary
+                ? `${analytics.summary.totalViews} visits (${analytics.summary.viewsToday} today) · ${analytics.summary.uniqueVisitors} unique visitors · ${analytics.summary.conversionRatePct}% lead conversion.`
+                : "Live Cloudflare Edge traffic metrics & country breakdown from D1."}
+            </p>
+          </div>
+          <button type="button" className="tp-btn" onClick={() => onNavigate("audience")}>
+            <BarChart3 size={14} />
+            Open Audience
+          </button>
+        </div>
+
+        <div className="tp-kpi-grid">
+          <div className="tp-meter-block">
+            <span className="tp-field-hint">VISITS ({analytics?.days || 30}D)</span>
+            <strong style={{ fontFamily: "var(--font-display)", fontSize: "22px" }}>
+              {analytics?.summary?.totalViews ?? 0}
+            </strong>
+          </div>
+          <div className="tp-meter-block">
+            <span className="tp-field-hint">TODAY</span>
+            <strong style={{ fontFamily: "var(--font-display)", fontSize: "22px" }}>
+              {analytics?.summary?.viewsToday ?? 0}
+            </strong>
+          </div>
+          <div className="tp-meter-block">
+            <span className="tp-field-hint">TOP COUNTRY</span>
+            <strong style={{ fontFamily: "var(--font-display)", fontSize: "18px" }}>
+              {analytics?.topCountries?.[0]?.name || "—"}
+            </strong>
+          </div>
+          <div className="tp-meter-block">
+            <span className="tp-field-hint">CONVERSION</span>
+            <strong style={{ fontFamily: "var(--font-display)", fontSize: "22px", color: "var(--studio-coral)" }}>
+              {analytics?.summary?.conversionRatePct ?? 0}%
+            </strong>
+          </div>
+        </div>
+      </section>
 
       {/* Quick Links to Major Website Sections */}
       <section className="tp-card">
