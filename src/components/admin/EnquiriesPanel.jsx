@@ -38,6 +38,17 @@ function getStatusMeta(status) {
   return STATUS_META[status] || { label: status || "New", pillClass: "neutral" };
 }
 
+function getInitials(name = "") {
+  return (
+    String(name)
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || "")
+      .join("") || "?"
+  );
+}
+
 function formatDateTime(iso) {
   if (!iso) return "—";
   try {
@@ -298,54 +309,58 @@ export default function EnquiriesPanel({
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-      {/* Security & Backend Header */}
-      <section className="tp-card" style={{ background: "var(--studio-surface-soft)" }}>
-        <div className="tp-card-header" style={{ marginBottom: "10px" }}>
-          <div>
-            <h2 className="tp-card-title">Private Enquiries Desk</h2>
-            <p className="tp-card-desc">
-              Customer enquiries submitted through <code>/contact</code> are stored privately in
-              Cloudflare D1 and accessible only to verified administrators.
-            </p>
+    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+      {/* Summary Bento Row: 1 Solid Standout Tile + 3 White Tiles */}
+      <section className="tp-bento-grid" aria-label="Enquiry counts">
+        <article className="tp-card tp-card-solid tp-bento-tile tp-bento-span-1">
+          <div className="tp-bento-head">
+            <span className="tp-bento-label">Total enquiries</span>
+            <span className="tp-pill dark-glass">
+              {backendStatus?.backendConnected ? "Private D1" : "Offline"}
+            </span>
           </div>
-          <span className={`tp-pill ${backendStatus?.backendConnected ? "success" : "danger"}`}>
-            <ShieldCheck size={12} />
-            {backendStatus?.backendConnected ? "D1 Enquiries Connected" : "Worker Offline"}
+          <div className="tp-bento-value-row">
+            <span className="tp-bento-num">{summary.total}</span>
+            <span className="tp-bento-unit">saved</span>
+          </div>
+          <span className="tp-bento-detail" style={{ color: "var(--studio-solid-muted)" }}>
+            Submitted via contact form
           </span>
-        </div>
+        </article>
 
-        {/* Summary Overview Counters */}
-        <div className="tp-kpi-grid">
-          {[
-            { label: "Total Enquiries", value: summary.total, tone: "neutral" },
-            { label: "New", value: summary.new, tone: "warning" },
-            { label: "Contacted", value: summary.contacted, tone: "info" },
-            { label: "Resolved", value: summary.resolved, tone: "success" },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              style={{
-                background: "var(--studio-surface)",
-                border: "1px solid var(--studio-border)",
-                borderRadius: "10px",
-                padding: "11px 12px",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                gap: "8px",
-                minWidth: 0,
-              }}
-            >
-              <span style={{ fontSize: "12px", color: "var(--studio-ink-muted)", fontWeight: 600 }}>
-                {stat.label}
-              </span>
-              <span className={`tp-pill ${stat.tone}`} style={{ fontSize: "11.5px", fontWeight: 700 }}>
-                {stat.value}
-              </span>
-            </div>
-          ))}
-        </div>
+        <article className="tp-card tp-bento-tile tp-bento-span-1">
+          <div className="tp-bento-head">
+            <span className="tp-bento-label">New</span>
+            {summary.new > 0 && <span className="tp-status-dot" aria-hidden="true" />}
+          </div>
+          <div className="tp-bento-value-row">
+            <span className="tp-bento-num">{summary.new}</span>
+            <span className="tp-bento-unit">open</span>
+          </div>
+          <span className="tp-bento-detail">Awaiting first reply</span>
+        </article>
+
+        <article className="tp-card tp-bento-tile tp-bento-span-1">
+          <div className="tp-bento-head">
+            <span className="tp-bento-label">Contacted</span>
+          </div>
+          <div className="tp-bento-value-row">
+            <span className="tp-bento-num">{summary.contacted}</span>
+            <span className="tp-bento-unit">active</span>
+          </div>
+          <span className="tp-bento-detail">In conversation</span>
+        </article>
+
+        <article className="tp-card tp-bento-tile tp-bento-span-1">
+          <div className="tp-bento-head">
+            <span className="tp-bento-label">Resolved</span>
+          </div>
+          <div className="tp-bento-value-row">
+            <span className="tp-bento-num">{summary.resolved}</span>
+            <span className="tp-bento-unit">closed</span>
+          </div>
+          <span className="tp-bento-detail">Completed enquiries</span>
+        </article>
       </section>
 
       {/* Search, Status, Date Range & Sort Bar */}
@@ -353,22 +368,23 @@ export default function EnquiriesPanel({
         <div className="tp-filter-row">
           <div style={{ position: "relative", flex: "1 1 240px", minWidth: 0 }}>
             <Search
-              size={15}
+              size={16}
+              strokeWidth={1.5}
               style={{
                 position: "absolute",
-                left: "11px",
+                left: "14px",
                 top: "50%",
                 transform: "translateY(-50%)",
-                color: "var(--studio-ink-muted)",
+                color: "var(--studio-ink-secondary)",
               }}
             />
             <input
               id="enquiries-search-input"
               type="text"
               className="tp-input"
-              style={{ paddingLeft: "34px" }}
+              style={{ paddingLeft: "40px" }}
               maxLength={120}
-              placeholder="Search by name, email, phone, country or message..."
+              placeholder="Search name, email, phone, country or message..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
             />
@@ -385,8 +401,8 @@ export default function EnquiriesPanel({
               setSortOrder(e.target.value);
             }}
           >
-            <option value="newest">Newest First</option>
-            <option value="oldest">Oldest First</option>
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
           </select>
 
           <button
@@ -395,7 +411,7 @@ export default function EnquiriesPanel({
             disabled={isLoading}
             onClick={() => loadEnquiries()}
           >
-            <RefreshCw size={13} className={isLoading ? "spin" : ""} />
+            <RefreshCw size={14} strokeWidth={1.5} className={isLoading ? "spin" : ""} />
             Refresh
           </button>
         </div>
@@ -425,14 +441,14 @@ export default function EnquiriesPanel({
           <div className="tp-date-range-row" style={{ width: "100%" }}>
             <label className="tp-date-field">
               <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                <Calendar size={13} />
+                <Calendar size={14} strokeWidth={1.5} />
                 From
               </span>
               <input
                 id="enquiries-date-from"
                 type="date"
                 className="tp-input"
-                style={{ width: "auto", minHeight: "36px", padding: "5px 9px" }}
+                style={{ width: "auto", minHeight: "44px", padding: "8px 12px" }}
                 value={fromDate}
                 onChange={(e) => {
                   setPage(1);
@@ -446,7 +462,7 @@ export default function EnquiriesPanel({
                 id="enquiries-date-to"
                 type="date"
                 className="tp-input"
-                style={{ width: "auto", minHeight: "36px", padding: "5px 9px" }}
+                style={{ width: "auto", minHeight: "44px", padding: "8px 12px" }}
                 value={toDate}
                 onChange={(e) => {
                   setPage(1);
@@ -456,8 +472,8 @@ export default function EnquiriesPanel({
             </label>
             {hasActiveFilters && (
               <button type="button" className="tp-btn" onClick={handleClearFilters}>
-                <RotateCcw size={13} />
-                Clear Filters
+                <RotateCcw size={14} strokeWidth={1.5} />
+                Clear filters
               </button>
             )}
           </div>
@@ -467,46 +483,42 @@ export default function EnquiriesPanel({
       {/* Error State */}
       {loadError && (
         <section
-          className="tp-card"
+          className="tp-notice-banner error"
           role="alert"
           style={{
-            background: "var(--studio-crimson-bg)",
-            borderColor: "#fecaca",
-            color: "var(--studio-crimson)",
-            display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
             gap: "12px",
             flexWrap: "wrap",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px" }}>
-            <AlertTriangle size={16} />
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px" }}>
+            <AlertTriangle size={16} strokeWidth={1.5} />
             <span>{loadError}</span>
           </div>
           <button type="button" className="tp-btn" onClick={() => loadEnquiries()}>
-            Try Again
+            Try again
           </button>
         </section>
       )}
 
       {/* Loading / Empty / Master-Detail Workspace */}
       {isLoading && enquiries.length === 0 ? (
-        <section className="tp-card" style={{ textAlign: "center", padding: "38px 20px" }}>
-          <Loader2 size={22} className="spin" color="var(--studio-earth)" />
+        <section className="tp-card" style={{ textAlign: "center", padding: "40px 20px" }}>
+          <Loader2 size={22} strokeWidth={1.5} className="spin" color="var(--studio-ink-secondary)" />
           <p className="tp-card-desc" style={{ marginTop: "8px" }}>
-            Loading private enquiries from Cloudflare D1...
+            Loading private enquiries…
           </p>
         </section>
       ) : enquiries.length === 0 ? (
         <section className="tp-card" style={{ textAlign: "center", padding: "36px 20px" }}>
           <h3 className="tp-card-title" style={{ marginBottom: "6px" }}>
-            {hasActiveFilters ? "No enquiries match current filters" : "No D1 enquiries yet"}
+            {hasActiveFilters ? "No matching enquiries" : "No enquiries yet"}
           </h3>
-          <p className="tp-card-desc" style={{ maxWidth: "460px", margin: "0 auto" }}>
+          <p className="tp-card-desc" style={{ maxWidth: "440px", margin: "0 auto" }}>
             {hasActiveFilters
-              ? "Try clearing your search, status, or date range filters to see other enquiries."
-              : "New visitor enquiries submitted on the public Contact page will appear here automatically."}
+              ? "Try clearing your search, status, or date filters."
+              : "Messages submitted through your contact form will appear here."}
           </p>
           {hasActiveFilters && (
             <button
@@ -515,7 +527,7 @@ export default function EnquiriesPanel({
               style={{ marginTop: "14px" }}
               onClick={handleClearFilters}
             >
-              Clear Filters
+              Clear filters
             </button>
           )}
         </section>
@@ -532,13 +544,12 @@ export default function EnquiriesPanel({
                   type="button"
                   data-enquiry-id={enq.id}
                   onClick={() => handleSelectEnquiry(enq.id)}
-                  className="tp-card"
+                  className="tp-card tp-bento-tappable"
                   style={{
                     textAlign: "left",
-                    cursor: "pointer",
-                    padding: "14px 16px",
-                    borderColor: isSelected ? "var(--studio-cobalt)" : "var(--studio-border)",
+                    padding: "16px 18px",
                     background: isSelected ? "var(--studio-surface)" : "var(--studio-surface-soft)",
+                    boxShadow: isSelected ? "var(--studio-shadow-md)" : "none",
                   }}
                 >
                   <div
@@ -546,29 +557,41 @@ export default function EnquiriesPanel({
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "center",
-                      gap: "10px",
-                      marginBottom: "4px",
-                      flexWrap: "wrap",
+                      gap: "12px",
+                      marginBottom: "6px",
                     }}
                   >
-                    <strong style={{ fontSize: "14px", color: "var(--studio-ink)" }}>{enq.name}</strong>
+                    <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
+                      <span className="tp-list-avatar">{getInitials(enq.name)}</span>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: "15px", fontWeight: 600, color: "var(--studio-ink)" }}>
+                          {enq.name}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "13px",
+                            color: "var(--studio-ink-secondary)",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
+                        >
+                          {enq.expedition || enq.email}
+                        </div>
+                      </div>
+                    </div>
                     <span className={`tp-pill ${badge.pillClass}`}>{badge.label}</span>
                   </div>
 
-                  <div style={{ fontSize: "12px", color: "var(--studio-ink-muted)", wordBreak: "break-word" }}>
-                    {enq.email}
-                    {enq.phone ? ` · ${enq.phone}` : ""}
-                  </div>
-
-                  <div className="tp-field-hint" style={{ marginTop: "2px" }}>
+                  <div className="tp-field-hint">
                     {formatDateTime(enq.createdAt)}
-                    {enq.expedition ? ` · ${enq.expedition}` : ""}
+                    {enq.country ? ` · ${enq.country}` : ""}
                   </div>
 
                   {enq.message && (
                     <p
                       style={{
-                        fontSize: "12px",
+                        fontSize: "13.5px",
                         color: "var(--studio-ink-secondary)",
                         margin: "8px 0 0 0",
                         display: "-webkit-box",
@@ -602,7 +625,7 @@ export default function EnquiriesPanel({
                   disabled={page <= 1 || isLoading}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                 >
-                  <ChevronLeft size={14} />
+                  <ChevronLeft size={15} strokeWidth={1.5} />
                   Previous
                 </button>
                 <span className="tp-field-hint">
@@ -615,7 +638,7 @@ export default function EnquiriesPanel({
                   onClick={() => setPage((p) => p + 1)}
                 >
                   Next
-                  <ChevronRight size={14} />
+                  <ChevronRight size={15} strokeWidth={1.5} />
                 </button>
               </div>
             )}
@@ -634,10 +657,10 @@ export default function EnquiriesPanel({
                 }}
               >
                 <div>
-                  <span className="tp-studio-brand-eyebrow">
-                    D1 ENQUIRY RECORD {isLoadingDetail ? "· REFRESHING" : ""}
+                  <span className="tp-bento-label">
+                    Enquiry record {isLoadingDetail ? "· updating" : ""}
                   </span>
-                  <h3 className="tp-card-title" style={{ wordBreak: "break-word" }}>
+                  <h3 className="tp-card-title" style={{ wordBreak: "break-word", marginTop: "2px" }}>
                     {activeEnquiry.name}
                   </h3>
                 </div>
@@ -652,31 +675,30 @@ export default function EnquiriesPanel({
                   display: "flex",
                   flexDirection: "column",
                   gap: "8px",
-                  padding: "12px",
-                  borderRadius: "9px",
-                  background: "var(--studio-surface)",
-                  border: "1px solid var(--studio-border)",
-                  fontSize: "12.5px",
+                  padding: "14px",
+                  borderRadius: "16px",
+                  background: "var(--studio-surface-soft)",
+                  fontSize: "13.5px",
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", wordBreak: "break-all" }}>
-                  <Mail size={14} color="var(--studio-earth)" style={{ flexShrink: 0 }} />
+                  <Mail size={15} strokeWidth={1.5} color="var(--studio-ink-secondary)" style={{ flexShrink: 0 }} />
                   <span>{activeEnquiry.email}</span>
                 </div>
                 {activeEnquiry.phone && (
                   <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <Phone size={14} color="var(--studio-earth)" style={{ flexShrink: 0 }} />
+                    <Phone size={15} strokeWidth={1.5} color="var(--studio-ink-secondary)" style={{ flexShrink: 0 }} />
                     <span>{activeEnquiry.phone}</span>
                   </div>
                 )}
                 {activeEnquiry.country && (
                   <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <MapPin size={14} color="var(--studio-earth)" style={{ flexShrink: 0 }} />
+                    <MapPin size={15} strokeWidth={1.5} color="var(--studio-ink-secondary)" style={{ flexShrink: 0 }} />
                     <span>{activeEnquiry.country}</span>
                   </div>
                 )}
                 {(activeEnquiry.expedition || activeEnquiry.travelPeriod || activeEnquiry.participants) && (
-                  <div style={{ fontSize: "12px", color: "var(--studio-ink-secondary)", lineHeight: 1.55 }}>
+                  <div style={{ fontSize: "13px", color: "var(--studio-ink-secondary)", lineHeight: 1.55 }}>
                     {activeEnquiry.expedition && (
                       <div>
                         <strong>Expedition:</strong> {activeEnquiry.expedition}
@@ -684,12 +706,12 @@ export default function EnquiriesPanel({
                     )}
                     {activeEnquiry.travelPeriod && (
                       <div>
-                        <strong>Travel Period:</strong> {activeEnquiry.travelPeriod}
+                        <strong>Travel period:</strong> {activeEnquiry.travelPeriod}
                       </div>
                     )}
                     {activeEnquiry.participants && (
                       <div>
-                        <strong>Cohort / Guests:</strong> {activeEnquiry.participants}
+                        <strong>Guests:</strong> {activeEnquiry.participants}
                       </div>
                     )}
                   </div>
@@ -703,29 +725,29 @@ export default function EnquiriesPanel({
                     ))}
                   </div>
                 )}
-                <div style={{ fontFamily: "var(--font-mono)", fontSize: "10.5px", color: "var(--studio-ink-muted)", lineHeight: 1.6 }}>
-                  <div>Submitted: {formatDateTime(activeEnquiry.createdAt)}</div>
+                <div style={{ fontSize: "12px", color: "var(--studio-ink-secondary)", lineHeight: 1.6 }}>
+                  <div>Submitted {formatDateTime(activeEnquiry.createdAt)}</div>
                   {activeEnquiry.contactedAt && (
-                    <div>Contacted: {formatDateTime(activeEnquiry.contactedAt)}</div>
+                    <div>Contacted {formatDateTime(activeEnquiry.contactedAt)}</div>
                   )}
                   {activeEnquiry.reviewedAt && (
                     <div>
-                      Last Updated: {formatDateTime(activeEnquiry.reviewedAt)}
+                      Updated {formatDateTime(activeEnquiry.reviewedAt)}
                       {activeEnquiry.reviewedByEmail ? ` by ${activeEnquiry.reviewedByEmail}` : ""}
                     </div>
                   )}
                 </div>
               </div>
 
-              {/* Quick Copy & External App Launch Actions (User-Clicked Only) */}
+              {/* Quick Copy & External App Launch Actions */}
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                 <button
                   type="button"
                   className="tp-btn"
                   onClick={() => handleCopy(`email:${activeEnquiry.id}`, activeEnquiry.email, "Email address")}
                 >
-                  {copiedField === `email:${activeEnquiry.id}` ? <Check size={13} /> : <Copy size={13} />}
-                  {copiedField === `email:${activeEnquiry.id}` ? "Copied" : "Copy Email"}
+                  {copiedField === `email:${activeEnquiry.id}` ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />}
+                  {copiedField === `email:${activeEnquiry.id}` ? "Copied" : "Copy email"}
                 </button>
 
                 {activeEnquiry.phone && (
@@ -734,19 +756,15 @@ export default function EnquiriesPanel({
                     className="tp-btn"
                     onClick={() => handleCopy(`phone:${activeEnquiry.id}`, activeEnquiry.phone, "Phone number")}
                   >
-                    {copiedField === `phone:${activeEnquiry.id}` ? <Check size={13} /> : <Copy size={13} />}
-                    {copiedField === `phone:${activeEnquiry.id}` ? "Copied" : "Copy Phone"}
+                    {copiedField === `phone:${activeEnquiry.id}` ? <Check size={14} strokeWidth={1.5} /> : <Copy size={14} strokeWidth={1.5} />}
+                    {copiedField === `phone:${activeEnquiry.id}` ? "Copied" : "Copy phone"}
                   </button>
                 )}
 
-                <a
-                  href={`mailto:${activeEnquiry.email}`}
-                  className="tp-btn"
-                  style={{ textDecoration: "none" }}
-                >
-                  <Mail size={13} />
-                  Open Email
-                  <ExternalLink size={11} />
+                <a href={`mailto:${activeEnquiry.email}`} className="tp-btn">
+                  <Mail size={14} strokeWidth={1.5} />
+                  Open email
+                  <ExternalLink size={12} strokeWidth={1.5} />
                 </a>
 
                 {whatsappUrl && (
@@ -755,11 +773,10 @@ export default function EnquiriesPanel({
                     target="_blank"
                     rel="noopener noreferrer"
                     className="tp-btn"
-                    style={{ textDecoration: "none" }}
                   >
-                    <MessageCircle size={13} />
-                    Open WhatsApp
-                    <ExternalLink size={11} />
+                    <MessageCircle size={14} strokeWidth={1.5} />
+                    WhatsApp
+                    <ExternalLink size={12} strokeWidth={1.5} />
                   </a>
                 )}
               </div>
@@ -767,21 +784,20 @@ export default function EnquiriesPanel({
               {/* Preserved Original Visitor Message (Read-Only) */}
               <div
                 style={{
-                  padding: "12px",
-                  borderRadius: "9px",
-                  background: "var(--studio-surface)",
-                  border: "1px solid var(--studio-border)",
+                  padding: "14px",
+                  borderRadius: "16px",
+                  background: "var(--studio-surface-soft)",
                 }}
               >
                 <div className="tp-label" style={{ marginBottom: "6px" }}>
-                  Original Visitor Message (Preserved Read-Only)
+                  Visitor message
                 </div>
                 <p
                   style={{
                     margin: 0,
-                    fontSize: "13px",
+                    fontSize: "14px",
                     lineHeight: 1.55,
-                    color: "var(--studio-ink-secondary)",
+                    color: "var(--studio-ink)",
                     whiteSpace: "pre-wrap",
                     wordBreak: "break-word",
                   }}
@@ -792,7 +808,7 @@ export default function EnquiriesPanel({
 
               {/* Workflow Status Controls */}
               <div className="tp-field-group">
-                <span className="tp-label">Update Enquiry Status</span>
+                <span className="tp-label">Status</span>
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                   {[
                     { id: "new", label: "New" },
@@ -808,7 +824,7 @@ export default function EnquiriesPanel({
                         disabled={isSavingMutation || isCurrent}
                         onClick={() => handleStatusChange(opt.id)}
                       >
-                        <CheckCircle2 size={13} />
+                        <CheckCircle2 size={14} strokeWidth={1.5} />
                         {opt.label}
                       </button>
                     );
@@ -822,28 +838,28 @@ export default function EnquiriesPanel({
                 style={{ display: "flex", flexDirection: "column", gap: "8px" }}
               >
                 <label className="tp-label" htmlFor="enquiry-admin-notes">
-                  Internal Studio Notes (Private to Admins)
+                  Studio notes
                 </label>
                 <textarea
                   id="enquiry-admin-notes"
                   className="tp-textarea"
-                  style={{ minHeight: "86px" }}
+                  style={{ minHeight: "88px" }}
                   maxLength={2000}
-                  placeholder="Add follow-up context, travel dates discussed, or internal reminders..."
+                  placeholder="Add follow-up notes or reminders…"
                   value={notesDraft}
                   onChange={(e) => setNotesDraft(e.target.value)}
                 />
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                   <span className="tp-field-hint">
-                    {notesDirty ? "Unsaved note changes" : "Notes synced with D1"}
+                    {notesDirty ? "Unsaved notes" : "Saved"}
                   </span>
                   <button
                     type="submit"
                     className="tp-btn tp-btn-primary"
                     disabled={!notesDirty || isSavingMutation}
                   >
-                    <Save size={13} />
-                    {isSavingMutation ? "Saving..." : "Save Notes"}
+                    <Save size={14} strokeWidth={1.5} />
+                    {isSavingMutation ? "Saving…" : "Save notes"}
                   </button>
                 </div>
               </form>
@@ -851,7 +867,7 @@ export default function EnquiriesPanel({
               {/* Permanent Deletion (Explicit Two-Step Confirmation) */}
               <div
                 style={{
-                  borderTop: "1px solid var(--studio-border)",
+                  borderTop: "1px solid var(--studio-hairline)",
                   paddingTop: "12px",
                   display: "flex",
                   gap: "8px",
@@ -861,8 +877,8 @@ export default function EnquiriesPanel({
               >
                 {confirmDeleteId === activeEnquiry.id ? (
                   <>
-                    <span style={{ fontSize: "12px", color: "var(--studio-crimson)", fontWeight: 600 }}>
-                      Permanently delete this D1 enquiry?
+                    <span style={{ fontSize: "13px", color: "var(--studio-crimson)", fontWeight: 500 }}>
+                      Permanently delete this enquiry?
                     </span>
                     <button
                       type="button"
@@ -870,7 +886,7 @@ export default function EnquiriesPanel({
                       disabled={isDeleting}
                       onClick={handleConfirmDelete}
                     >
-                      {isDeleting ? "Deleting..." : "Confirm Delete"}
+                      {isDeleting ? "Deleting…" : "Confirm delete"}
                     </button>
                     <button
                       type="button"
@@ -886,8 +902,8 @@ export default function EnquiriesPanel({
                     className="tp-btn tp-btn-danger"
                     onClick={() => setConfirmDeleteId(activeEnquiry.id)}
                   >
-                    <Trash2 size={13} />
-                    Delete Record
+                    <Trash2 size={14} strokeWidth={1.5} />
+                    Delete record
                   </button>
                 )}
               </div>
@@ -898,15 +914,12 @@ export default function EnquiriesPanel({
 
       {/* Historical Browser Enquiries (Read-Only Legacy Preservation) */}
       {legacyEnquiries.length > 0 && (
-        <section className="tp-card" style={{ background: "var(--studio-surface-soft)" }}>
+        <section className="tp-card">
           <div className="tp-card-header" style={{ marginBottom: showLegacyRecords ? "12px" : 0 }}>
             <div>
-              <h3 className="tp-card-title" style={{ fontSize: "16px" }}>
-                Preserved Browser-Only History ({legacyEnquiries.length})
-              </h3>
+              <h3 className="tp-card-title">Preserved browser history ({legacyEnquiries.length})</h3>
               <p className="tp-card-desc">
-                Older local records stored in <code>localStorage</code> from before D1 integration are
-                kept intact in read-only view.
+                Older local enquiries saved in <code>localStorage</code> before D1 integration.
               </p>
             </div>
             <button
@@ -914,7 +927,7 @@ export default function EnquiriesPanel({
               className="tp-btn"
               onClick={() => setShowLegacyRecords((v) => !v)}
             >
-              {showLegacyRecords ? "Hide History" : "View Preserved History"}
+              {showLegacyRecords ? "Hide history" : "View history"}
             </button>
           </div>
 
@@ -924,11 +937,10 @@ export default function EnquiriesPanel({
                 <div
                   key={legacy.id}
                   style={{
-                    padding: "10px 12px",
-                    borderRadius: "8px",
-                    background: "var(--studio-surface)",
-                    border: "1px solid var(--studio-border)",
-                    fontSize: "12.5px",
+                    padding: "12px 14px",
+                    borderRadius: "16px",
+                    background: "var(--studio-surface-soft)",
+                    fontSize: "13.5px",
                   }}
                 >
                   <strong>{legacy.name}</strong> · {legacy.email}{" "}
@@ -936,7 +948,7 @@ export default function EnquiriesPanel({
                     {legacy.status || "legacy"}
                   </span>
                   {legacy.message && (
-                    <div style={{ marginTop: "4px", color: "var(--studio-ink-muted)" }}>
+                    <div style={{ marginTop: "4px", color: "var(--studio-ink-secondary)" }}>
                       {legacy.message}
                     </div>
                   )}

@@ -256,12 +256,11 @@ export default function WebsiteContentEditor({
             />
           </section>
 
-          <CollapsiblePreviewPane eyebrow="HOMEPAGE VISUAL PREVIEW">
+          <CollapsiblePreviewPane eyebrow="Homepage preview">
             <div
               style={{
-                background: "var(--studio-surface)",
-                border: "1px solid var(--studio-border)",
-                borderRadius: "10px",
+                background: "var(--studio-surface-soft)",
+                borderRadius: "16px",
                 padding: "16px",
               }}
             >
@@ -360,12 +359,11 @@ export default function WebsiteContentEditor({
             </div>
           </section>
 
-          <CollapsiblePreviewPane eyebrow="PHILOSOPHY PREVIEW">
+          <CollapsiblePreviewPane eyebrow="Philosophy preview">
             <div
               style={{
-                background: "var(--studio-surface)",
-                border: "1px solid var(--studio-border)",
-                borderRadius: "10px",
+                background: "var(--studio-surface-soft)",
+                borderRadius: "16px",
                 padding: "16px",
               }}
             >
@@ -737,12 +735,11 @@ export default function WebsiteContentEditor({
             />
           </section>
 
-          <CollapsiblePreviewPane eyebrow="CONTACT PAGE PREVIEW">
+          <CollapsiblePreviewPane eyebrow="Contact preview">
             <div
               style={{
-                background: "var(--studio-surface)",
-                border: "1px solid var(--studio-border)",
-                borderRadius: "10px",
+                background: "var(--studio-surface-soft)",
+                borderRadius: "16px",
                 padding: "16px",
                 display: "flex",
                 flexDirection: "column",

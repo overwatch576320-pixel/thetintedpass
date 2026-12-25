@@ -45,6 +45,7 @@ export default function MediaPickerModal({
   return (
     <div className="tp-modal-backdrop" role="dialog" aria-modal="true" aria-label={title}>
       <div className="tp-modal-sheet" style={{ maxWidth: "820px" }}>
+        <div className="tp-sheet-handle" aria-hidden="true" />
         <div className="tp-modal-header">
           <div>
             <div className="tp-studio-brand-eyebrow">PHASE 2B D1 MEDIA LIBRARY</div>
@@ -184,11 +185,11 @@ export default function MediaPickerModal({
                     }}
                     className="tp-card"
                     style={{
-                      padding: "8px",
+                      padding: "10px",
                       textAlign: "left",
                       cursor: "pointer",
-                      borderColor: isSelected ? "var(--studio-cobalt)" : "var(--studio-border)",
                       background: isSelected ? "var(--studio-surface)" : "var(--studio-surface-soft)",
+                      boxShadow: isSelected ? "0 0 0 2px var(--studio-ink)" : "none",
                       display: "flex",
                       flexDirection: "column",
                       gap: "6px",

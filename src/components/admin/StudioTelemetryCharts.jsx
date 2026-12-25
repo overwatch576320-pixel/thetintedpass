@@ -1,5 +1,3 @@
-import { Activity, BookOpen, Layers, TrendingUp } from "lucide-react";
-
 function toLocalDayKey(dateInput) {
   const d = new Date(dateInput);
   if (Number.isNaN(d.getTime())) return null;
@@ -49,20 +47,19 @@ export default function StudioTelemetryCharts({
   content = {},
   sketchbook = null,
 }) {
-  // 1. 7-day enquiry trajectory (real D1 enquiry timestamps)
+  // 1. 7-day enquiry trajectory (1.6px monochrome line, 7% area tint, accent latest dot, no gridlines)
   const buckets = buildEnquiryBuckets(enquiries);
   const maxBucket = Math.max(2, ...buckets.map((b) => b.count));
   const chartW = 300;
-  const chartH = 112;
-  const padX = 16;
-  const padTop = 16;
-  const padBot = 22;
+  const chartH = 84;
+  const padX = 14;
+  const padTop = 12;
+  const padBot = 20;
   const plotW = chartW - padX * 2;
   const plotH = chartH - padTop - padBot;
 
   const linePoints = buckets.map((b, idx) => {
     const x = padX + (idx / Math.max(1, buckets.length - 1)) * plotW;
-    // Gentle minimal elevation floor so the beacon rests cleanly on base horizon when count = 0
     const normalized = b.count / maxBucket;
     const y = padTop + plotH - normalized * plotH;
     return { ...b, x: Number(x.toFixed(1)), y: Number(y.toFixed(1)) };
@@ -73,82 +70,52 @@ export default function StudioTelemetryCharts({
     ? `${linePath} L ${linePoints[linePoints.length - 1].x} ${chartH - padBot} L ${linePoints[0].x} ${chartH - padBot} Z`
     : "";
 
-  // Highlight active beacon on highest recent day or latest day
-  const peakPoint = linePoints.reduce(
-    (best, pt) => (pt.count >= best.count ? pt : best),
-    linePoints[linePoints.length - 1]
-  );
+  const latestPoint = linePoints[linePoints.length - 1] || null;
+  const weekTotal = buckets.reduce((sum, b) => sum + b.count, 0);
 
-  // 2. Donut Telemetry — Enquiry Pipeline (or Asset Slot Readiness when enquiries = 0)
+  // 2. Tick-mark dial for Website Media Slots & Five-Book Collection
   const assetList = Object.values(content?.assets || {});
   const totalSlots = Math.max(1, assetList.length);
   const configuredSlots = assetList.filter((s) => Boolean(s?.src)).length;
-  const missingSlots = Math.max(0, totalSlots - configuredSlots);
+  const slotPct = Math.round((configuredSlots / totalSlots) * 100);
 
-  const hasEnquiryActivity = (enquiriesSummary.total || 0) > 0;
-  const ringSegments = hasEnquiryActivity
-    ? [
-        { label: "New Leads", value: enquiriesSummary.new || 0, color: "#E86838" },
-        { label: "Contacted", value: enquiriesSummary.contacted || 0, color: "#3B82F6" },
-        { label: "Resolved", value: enquiriesSummary.resolved || 0, color: "#10B981" },
-      ]
-    : [
-        { label: "Assigned Slots", value: configuredSlots, color: "#3B82F6" },
-        { label: "Placeholders", value: missingSlots, color: "#E86838" },
-      ];
-
-  const ringTotal = Math.max(
-    1,
-    ringSegments.reduce((acc, seg) => acc + seg.value, 0)
-  );
-  const radius = 44;
-  const circumference = 2 * Math.PI * radius;
-  let runningOffset = 0;
-
-  const arcSlices = ringSegments
-    .filter((s) => s.value > 0)
-    .map((seg) => {
-      const length = (seg.value / ringTotal) * circumference;
-      const gap = ringSegments.filter((s) => s.value > 0).length > 1 ? 6 : 0;
-      const slice = {
-        ...seg,
-        dashArray: `${Math.max(2, length - gap)} ${circumference}`,
-        dashOffset: -runningOffset,
-      };
-      runningOffset += length;
-      return slice;
-    });
-
-  const headlineMetric = hasEnquiryActivity
-    ? `${enquiriesSummary.total}`
-    : `${Math.round((configuredSlots / totalSlots) * 100)}%`;
-  const headlineSub = hasEnquiryActivity ? "ENQUIRIES" : "SLOTS LIVE";
-
-  // 3. Five-Book Collection & Studio Sections coverage bars
   const books = Array.isArray(sketchbook?.books) ? sketchbook.books : [];
-  const totalBookPages = books.reduce((sum, b) => sum + (Array.isArray(b.pages) ? b.pages.length : 0), 0);
+  const totalBookPages = books.reduce(
+    (sum, b) => sum + (Array.isArray(b.pages) ? b.pages.length : 0),
+    0
+  );
   const publishedBooks = books.filter((b) => b.published).length;
 
-  const slotPct = Math.round((configuredSlots / totalSlots) * 100);
-  const bookPct = books.length ? Math.round((publishedBooks / books.length) * 100) : 0;
+  const totalTicks = 36;
+  const activeTicks = Math.round((slotPct / 100) * totalTicks);
+  const dialTicks = Array.from({ length: totalTicks }, (_, idx) => {
+    const angleDeg = -90 + (idx / totalTicks) * 360;
+    const rad = (angleDeg * Math.PI) / 180;
+    const rInner = 40;
+    const rOuter = 49;
+    return {
+      idx,
+      x1: Number((60 + Math.cos(rad) * rInner).toFixed(2)),
+      y1: Number((60 + Math.sin(rad) * rInner).toFixed(2)),
+      x2: Number((60 + Math.cos(rad) * rOuter).toFixed(2)),
+      y2: Number((60 + Math.sin(rad) * rOuter).toFixed(2)),
+      filled: idx < activeTicks,
+      isTip: activeTicks > 0 && idx === activeTicks - 1,
+    };
+  });
 
   return (
-    <section className="tp-telemetry-grid" aria-label="Studio Visual Telemetry">
-      {/* Chart 1: Illuminated Area Curve + Coral Beacon */}
-      <article className="tp-card tp-chart-card">
-        <div className="tp-chart-header">
-          <div>
-            <div className="tp-studio-brand-eyebrow" style={{ color: "var(--studio-coral)" }}>
-              01 // ENQUIRY PULSE
-            </div>
-            <h3 className="tp-card-title" style={{ fontSize: "21px" }}>
-              7-Day Studio Activity
-            </h3>
-          </div>
-          <span className="tp-pill coral">
-            <TrendingUp size={11} />
-            {enquiriesSummary.total || 0} Total
-          </span>
+    <section className="tp-bento-grid tp-telemetry-grid" aria-label="Studio insights">
+      {/* Tile 1: 7-day Enquiry Line Chart */}
+      <article className="tp-card tp-chart-card tp-bento-span-2">
+        <div className="tp-bento-head">
+          <span className="tp-bento-label">Enquiries this week</span>
+          <span className="tp-pill neutral">{enquiriesSummary.total || 0} total</span>
+        </div>
+
+        <div className="tp-bento-value-row">
+          <span className="tp-bento-num">{weekTotal}</span>
+          <span className="tp-bento-unit">7d</span>
         </div>
 
         <div className="tp-chart-svg-wrap">
@@ -156,246 +123,150 @@ export default function StudioTelemetryCharts({
             viewBox={`0 0 ${chartW} ${chartH}`}
             className="tp-chart-svg"
             role="img"
-            aria-label="7-day enquiry trajectory chart"
+            aria-label={`7-day enquiry trend showing ${weekTotal} enquiries`}
           >
-            <defs>
-              <linearGradient id="tpCoralAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#E86838" stopOpacity="0.34" />
-                <stop offset="85%" stopColor="#E86838" stopOpacity="0.03" />
-                <stop offset="100%" stopColor="#E86838" stopOpacity="0" />
-              </linearGradient>
-              <filter id="tpCoralGlow" x="-40%" y="-40%" width="180%" height="180%">
-                <feGaussianBlur stdDeviation="3.5" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
-            </defs>
-
-            {/* Hairline Horizontal Gridlines */}
-            {[0, 0.5, 1].map((ratio) => {
-              const y = padTop + ratio * plotH;
-              return (
-                <line
-                  key={ratio}
-                  x1={padX}
-                  y1={y}
-                  x2={chartW - padX}
-                  y2={y}
-                  stroke="var(--studio-chart-grid, rgba(18, 19, 22, 0.08))"
-                  strokeDasharray="2 3"
-                  strokeWidth="1"
-                />
-              );
-            })}
-
-            {/* Area Fill + Smooth Terracotta Stroke */}
-            {areaPath && <path d={areaPath} fill="url(#tpCoralAreaGrad)" />}
+            {areaPath && <path d={areaPath} fill="var(--studio-chart-area)" />}
             {linePath && (
               <path
                 d={linePath}
                 fill="none"
-                stroke="#E86838"
-                strokeWidth="2.4"
+                stroke="var(--studio-chart-line)"
+                strokeWidth="1.6"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
             )}
 
-            {/* Day Labels */}
             {linePoints.map((pt) => (
               <text
                 key={pt.key}
                 x={pt.x}
-                y={chartH - 5}
+                y={chartH - 4}
                 textAnchor="middle"
-                fontSize="9"
-                fontFamily="var(--font-mono)"
-                fill="var(--studio-ink-muted)"
+                fontSize="9.5"
+                fontFamily="var(--font-sans)"
+                fill="var(--studio-ink-secondary)"
               >
                 {pt.label}
               </text>
             ))}
 
-            {/* Glowing Focal Beacon */}
-            {peakPoint && (
-              <g filter="url(#tpCoralGlow)">
-                <line
-                  x1={peakPoint.x}
-                  y1={padTop}
-                  x2={peakPoint.x}
-                  y2={chartH - padBot}
-                  stroke="rgba(232, 104, 56, 0.35)"
-                  strokeWidth="1"
-                  strokeDasharray="2 2"
+            {latestPoint && (
+              <g>
+                <circle
+                  cx={latestPoint.x}
+                  cy={latestPoint.y}
+                  r="8"
+                  fill="var(--studio-accent-halo)"
+                  className="tp-chart-beacon-halo"
                 />
-                <circle cx={peakPoint.x} cy={peakPoint.y} r="7.5" fill="rgba(232, 104, 56, 0.24)" />
-                <circle cx={peakPoint.x} cy={peakPoint.y} r="4" fill="#E86838" stroke="#FAF8F5" strokeWidth="1.6" />
+                <circle
+                  cx={latestPoint.x}
+                  cy={latestPoint.y}
+                  r="4"
+                  fill="var(--studio-accent)"
+                  stroke="var(--studio-surface)"
+                  strokeWidth="1.5"
+                />
               </g>
             )}
           </svg>
         </div>
 
-        <div className="tp-dotted-row">
-          <span className="tp-dotted-label">Recent 7d Window</span>
-          <span className="tp-dotted-leader" aria-hidden="true" />
-          <span className="tp-dotted-val">
-            {buckets.reduce((sum, b) => sum + b.count, 0)} logged
-          </span>
+        <div className="tp-bento-detail">
+          {enquiriesSummary.new > 0
+            ? `${enquiriesSummary.new} awaiting reply · ${enquiriesSummary.resolved} resolved`
+            : "All incoming enquiries are up to date"}
         </div>
       </article>
 
-      {/* Chart 2: Dark Obsidian Frosted Radial Ring (Pipeline / Slot Readiness) */}
-      <article className="tp-card tp-atelier-obsidian tp-chart-card">
-        <div className="tp-chart-header">
-          <div>
-            <div className="tp-studio-brand-eyebrow" style={{ color: "var(--studio-ice)" }}>
-              02 // RADIAL TELEMETRY
-            </div>
-            <h3 className="tp-card-title" style={{ fontSize: "21px", color: "#FAF8F5" }}>
-              {hasEnquiryActivity ? "Enquiry Pipeline" : "Atelier Slot Matrix"}
-            </h3>
-          </div>
-          <span className="tp-pill dark-glass">
-            <Activity size={11} />
-            Live D1
+      {/* Tile 2: Tick-Mark Dial (Visual Slots & 5-Book Coverage) */}
+      <article className="tp-card tp-chart-card tp-bento-span-2">
+        <div className="tp-bento-head">
+          <span className="tp-bento-label">Media &amp; sketchbook readiness</span>
+          <span className="tp-pill neutral">
+            {publishedBooks}/{books.length || 5} books live
           </span>
         </div>
 
         <div className="tp-radial-layout">
           <div className="tp-radial-ring-box">
-            <svg viewBox="0 0 120 120" className="tp-radial-svg" role="img" aria-label="Studio status ring">
-              <defs>
-                <filter id="tpRingGlow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feGaussianBlur stdDeviation="2.5" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-              </defs>
-              <circle
-                cx="60"
-                cy="60"
-                r={radius}
-                fill="none"
-                stroke="rgba(255, 255, 255, 0.09)"
-                strokeWidth="12"
-              />
-              <g transform="rotate(-90 60 60)" filter="url(#tpRingGlow)">
-                {arcSlices.map((slice) => (
-                  <circle
-                    key={slice.label}
-                    cx="60"
-                    cy="60"
-                    r={radius}
-                    fill="none"
-                    stroke={slice.color}
-                    strokeWidth="12"
-                    strokeLinecap="round"
-                    strokeDasharray={slice.dashArray}
-                    strokeDashoffset={slice.dashOffset}
-                  />
-                ))}
-              </g>
+            <svg
+              viewBox="0 0 120 120"
+              className="tp-radial-svg"
+              role="img"
+              aria-label={`${slotPct} percent of website image slots assigned`}
+            >
+              {dialTicks.map((tick) => (
+                <line
+                  key={tick.idx}
+                  x1={tick.x1}
+                  y1={tick.y1}
+                  x2={tick.x2}
+                  y2={tick.y2}
+                  stroke={
+                    tick.isTip
+                      ? "var(--studio-accent)"
+                      : tick.filled
+                      ? "var(--studio-ink)"
+                      : "var(--studio-hairline)"
+                  }
+                  strokeWidth={tick.isTip ? "2.4" : "1.8"}
+                  strokeLinecap="round"
+                />
+              ))}
             </svg>
             <div className="tp-radial-center">
-              <span className="tp-radial-num">{headlineMetric}</span>
-              <span className="tp-radial-sub">{headlineSub}</span>
+              <div className="tp-bento-value-row">
+                <span className="tp-radial-num">{slotPct}</span>
+                <span className="tp-bento-unit" style={{ fontSize: "11px", marginTop: "2px" }}>
+                  %
+                </span>
+              </div>
+              <span className="tp-radial-sub">slots</span>
             </div>
           </div>
 
           <div className="tp-radial-legend">
-            {ringSegments.map((seg) => (
-              <div key={seg.label} className="tp-dotted-row dark">
-                <span style={{ display: "inline-flex", alignItems: "center", gap: "7px" }}>
+            <div className="tp-dotted-row">
+              <span className="tp-dotted-label">Image slots</span>
+              <span className="tp-dotted-val">
+                {configuredSlots}/{totalSlots}
+              </span>
+            </div>
+            <div className="tp-dotted-row">
+              <span className="tp-dotted-label">Sketchbooks</span>
+              <span className="tp-dotted-val">
+                {publishedBooks}/{books.length || 5} visible
+              </span>
+            </div>
+            <div className="tp-dotted-row">
+              <span className="tp-dotted-label">Total folios</span>
+              <span className="tp-dotted-val">{totalBookPages}</span>
+            </div>
+
+            {books.length > 0 && (
+              <div style={{ display: "flex", gap: "6px", alignItems: "center", paddingTop: "2px" }}>
+                {books.map((book, idx) => (
                   <span
+                    key={book.id}
+                    title={`Vol 0${idx + 1}: ${book.title} (${book.published ? "Visible" : "Hidden"})`}
                     style={{
-                      width: "8px",
-                      height: "8px",
-                      borderRadius: "50%",
-                      background: seg.color,
-                      boxShadow: `0 0 8px ${seg.color}`,
-                      flexShrink: 0,
+                      flex: 1,
+                      height: "6px",
+                      borderRadius: "999px",
+                      background: book.published ? "var(--studio-ink)" : "var(--studio-hairline)",
                     }}
                   />
-                  <span className="tp-dotted-label dark">{seg.label}</span>
-                </span>
-                <span className="tp-dotted-leader dark" aria-hidden="true" />
-                <span className="tp-dotted-val dark">{seg.value}</span>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-      </article>
-
-      {/* Chart 3: Thermal Progress Bars & Five-Book Composition (Spans Full Width) */}
-      <article className="tp-card tp-chart-card tp-telemetry-span-full">
-        <div className="tp-chart-header" style={{ marginBottom: "10px" }}>
-          <div>
-            <div className="tp-studio-brand-eyebrow">
-              03 // EDITORIAL ARCHITECTURE
-            </div>
-            <h3 className="tp-card-title" style={{ fontSize: "21px" }}>
-              Asset Coverage &amp; Five-Book Editions
-            </h3>
-          </div>
-          <span className="tp-pill neutral">
-            <Layers size={11} />
-            {assetList.length} Visual Slots · {totalBookPages} Folios
-          </span>
-        </div>
-
-        <div className="tp-bars-grid">
-          {/* Media Slots Thermal Meter */}
-          <div className="tp-meter-block">
-            <div className="tp-meter-head">
-              <span className="tp-meter-title">Website Visual Slots Assigned</span>
-              <span className="tp-meter-pct" style={{ color: "var(--studio-coral)" }}>
-                {slotPct}% <small>({configuredSlots}/{totalSlots})</small>
-              </span>
-            </div>
-            <div className="tp-bar-track">
-              <div className="tp-bar-fill-coral" style={{ width: `${Math.max(4, slotPct)}%` }} />
-            </div>
-          </div>
-
-          {/* Sketchbook Collection Visibility Meter */}
-          <div className="tp-meter-block">
-            <div className="tp-meter-head">
-              <span className="tp-meter-title">Five-Book Volumes Published</span>
-              <span className="tp-meter-pct" style={{ color: "var(--studio-cobalt)" }}>
-                {bookPct}% <small>({publishedBooks}/{books.length || 5} · {totalBookPages} folios)</small>
-              </span>
-            </div>
-            <div className="tp-bar-track">
-              <div className="tp-bar-fill-cobalt" style={{ width: `${Math.max(4, bookPct)}%` }} />
-            </div>
+            )}
           </div>
         </div>
 
-        {/* Mini Per-Book Pill Matrix */}
-        {books.length > 0 && (
-          <div className="tp-book-matrix">
-            {books.map((book, idx) => (
-              <div key={book.id} className="tp-book-matrix-cell">
-                <div className="tp-book-matrix-top">
-                  <span className="tp-field-hint">VOL 0{idx + 1}</span>
-                  <span
-                    className={`tp-dot-indicator ${book.published ? "live" : "draft"}`}
-                    title={book.published ? "Published" : "Hidden"}
-                  />
-                </div>
-                <div className="tp-book-matrix-name">{book.title}</div>
-                <div className="tp-field-hint">
-                  <BookOpen size={10} style={{ verticalAlign: "-1px", marginRight: "4px" }} />
-                  {Array.isArray(book.pages) ? book.pages.length : 0} pages
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        <div className="tp-bento-detail">
+          {configuredSlots} of {totalSlots} page image slots assigned across {books.length || 5} books
+        </div>
       </article>
     </section>
   );

@@ -555,12 +555,11 @@ export default function SketchbookStudio({
                     }}
                     className="tp-card tp-card-interactive"
                     style={{
-                      padding: "10px",
+                      padding: "12px",
                       textAlign: "left",
                       cursor: "pointer",
                       background: isSelected ? "var(--studio-surface)" : "var(--studio-surface-soft)",
-                      borderColor: isSelected ? "var(--studio-cobalt)" : "var(--studio-border)",
-                      boxShadow: isSelected ? "0 0 0 2px rgba(0, 114, 188, 0.14)" : undefined,
+                      boxShadow: isSelected ? "0 0 0 2px var(--studio-ink)" : "none",
                       display: "flex",
                       flexDirection: "column",
                       gap: "8px",
@@ -848,10 +847,10 @@ export default function SketchbookStudio({
                                 setDragIndex(null);
                               }}
                               style={{
-                                border: `1px solid ${isEditing ? "var(--studio-cobalt)" : "var(--studio-border)"}`,
-                                borderRadius: "10px",
-                                padding: "10px 12px",
+                                borderRadius: "16px",
+                                padding: "12px 14px",
                                 background: isEditing ? "var(--studio-surface)" : "var(--studio-surface-soft)",
+                                boxShadow: isEditing ? "0 0 0 2px var(--studio-ink)" : "none",
                                 display: "flex",
                                 justifyContent: "space-between",
                                 alignItems: "center",
@@ -999,7 +998,7 @@ export default function SketchbookStudio({
                         data-editing-page={editingPage.id}
                         style={{
                           background: "var(--studio-surface-soft)",
-                          borderColor: "var(--studio-cobalt)",
+                          boxShadow: "0 0 0 1.5px var(--studio-ink)",
                           display: "flex",
                           flexDirection: "column",
                           gap: "12px",
@@ -1351,6 +1350,7 @@ export default function SketchbookStudio({
       {previewPageItem && (
         <div className="tp-modal-backdrop" role="dialog" aria-modal="true" aria-label="Page Content Preview">
           <div className="tp-modal-sheet" style={{ maxWidth: "580px" }}>
+            <div className="tp-sheet-handle" aria-hidden="true" />
             <div className="tp-modal-header">
               <div>
                 <div className="tp-studio-brand-eyebrow">
@@ -1376,7 +1376,7 @@ export default function SketchbookStudio({
                   />
                 </div>
               )}
-              <div style={{ fontSize: "12px", color: "var(--studio-earth)" }}>
+              <div style={{ fontSize: "13px", color: "var(--studio-ink-secondary)" }}>
                 {[previewPageItem.location, previewPageItem.date, previewPageItem.credits]
                   .filter(Boolean)
                   .join(" · ")}
@@ -1405,6 +1405,7 @@ export default function SketchbookStudio({
           aria-label="3D Sketchbook Draft Preview"
         >
           <div className="tp-modal-sheet" style={{ maxWidth: "1060px" }}>
+            <div className="tp-sheet-handle" aria-hidden="true" />
             <div className="tp-modal-header">
               <div>
                 <div className="tp-studio-brand-eyebrow">

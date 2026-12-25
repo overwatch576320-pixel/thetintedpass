@@ -575,7 +575,7 @@ export default function MediaLibrary({
                 gap: "6px",
               }}
             >
-              <Upload size={20} color="var(--studio-earth)" />
+              <Upload size={20} strokeWidth={1.5} color="var(--studio-ink-secondary)" />
               <span style={{ fontSize: "13px", fontWeight: 600 }}>
                 {selectedFile ? selectedFile.name : "Choose JPEG, PNG, or WebP Image"}
               </span>
@@ -597,14 +597,8 @@ export default function MediaLibrary({
             {uploadError && (
               <div
                 role="alert"
-                style={{
-                  fontSize: "12px",
-                  color: "var(--studio-crimson)",
-                  background: "var(--studio-crimson-bg)",
-                  border: "1px solid #fecaca",
-                  borderRadius: "8px",
-                  padding: "8px 10px",
-                }}
+                className="tp-notice-banner error"
+                style={{ fontSize: "13px", padding: "10px 14px" }}
               >
                 {uploadError}
               </div>
@@ -726,7 +720,7 @@ export default function MediaLibrary({
                     style={{
                       width: `${uploadProgress}%`,
                       height: "100%",
-                      background: "var(--studio-cobalt)",
+                      background: "var(--studio-ink)",
                       transition: "width 0.15s ease",
                     }}
                   />
@@ -1063,12 +1057,9 @@ export default function MediaLibrary({
 
       {/* Media Library Error / Loading States */}
       {libraryTab === "library" && mediaError && (
-        <section
-          className="tp-card"
-          style={{ background: "var(--studio-crimson-bg)", borderColor: "#fecaca", color: "var(--studio-crimson)" }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px" }}>
-            <AlertTriangle size={16} />
+        <section className="tp-notice-banner error" role="alert">
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "14px" }}>
+            <AlertTriangle size={16} strokeWidth={1.5} />
             <span>{mediaError}</span>
           </div>
         </section>
@@ -1079,7 +1070,7 @@ export default function MediaLibrary({
         <>
           {mediaLoading && mediaAssets.length === 0 ? (
             <section className="tp-card" style={{ textAlign: "center", padding: "32px" }}>
-              <Loader2 size={22} className="spin" color="var(--studio-earth)" />
+              <Loader2 size={22} strokeWidth={1.5} className="spin" color="var(--studio-ink-secondary)" />
               <p className="tp-card-desc" style={{ marginTop: "8px" }}>
                 Loading registered media assets from Cloudflare D1...
               </p>
@@ -1351,6 +1342,7 @@ export default function MediaLibrary({
           aria-label={`Inspect ${selectedAsset.title}`}
         >
           <div className="tp-modal-sheet">
+            <div className="tp-sheet-handle" aria-hidden="true" />
             <div className="tp-modal-header">
               <div>
                 <div className="tp-studio-brand-eyebrow">

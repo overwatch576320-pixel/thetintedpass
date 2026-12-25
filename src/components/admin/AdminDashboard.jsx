@@ -1,15 +1,13 @@
 import {
-  ArrowRight,
   ArrowUpRight,
-  BarChart3,
   BookOpen,
   Compass,
-  FileText,
   Globe,
   Image as ImageIcon,
   Inbox,
   Map as MapIcon,
   Phone,
+  RefreshCw,
   Settings,
   Sparkles,
   UploadCloud,
@@ -26,6 +24,17 @@ function formatDisplayDate(iso) {
   } catch {
     return iso;
   }
+}
+
+function getInitials(name = "") {
+  return (
+    String(name)
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || "")
+      .join("") || "?"
+  );
 }
 
 export default function AdminDashboard({
@@ -57,49 +66,49 @@ export default function AdminDashboard({
     {
       id: "content:home",
       title: "Homepage",
-      desc: "Hero heading, atelier lead copy & mountain backdrop",
+      hint: "Hero heading & backdrop",
       icon: Globe,
     },
     {
       id: "content:philosophy",
       title: "Philosophy",
-      desc: "Editorial thesis, manifesto & chapter photography",
+      hint: "Manifesto & studio visuals",
       icon: Sparkles,
     },
     {
       id: "content:journeys",
       title: "Journeys",
-      desc: "Four curated Ladakh itineraries & route photography",
+      hint: "Four curated itineraries",
       icon: Compass,
     },
     {
       id: "content:explore",
       title: "Explore Ladakh",
-      desc: "Topographic map stations, elevations & historic notes",
+      hint: "Map stations & notes",
       icon: MapIcon,
     },
     {
       id: "content:contact",
       title: "Contact",
-      desc: "Atelier dispatch heading, WhatsApp & studio coordinates",
+      hint: "Address & dispatch copy",
       icon: Phone,
     },
     {
       id: "sketchbook",
-      title: "5-Book Sketchbook",
-      desc: "Manage the five hardcover books & interior folios",
+      title: "Sketchbook",
+      hint: "Five hardcover books",
       icon: BookOpen,
     },
     {
       id: "media",
       title: "Media Library",
-      desc: "Inspect slots, preview ImageKit URLs & assign images",
+      hint: "Upload & assign photos",
       icon: ImageIcon,
     },
     {
       id: "settings",
-      title: "Website Settings",
-      desc: "Brand email, phone, WhatsApp, season label & geo strip",
+      title: "Settings",
+      hint: "Phone, email & 2FA",
       icon: Settings,
     },
   ];
@@ -109,82 +118,145 @@ export default function AdminDashboard({
     : backendStatus.publishedVersion;
   const lastPublishedAt = publishedMeta?.publishedAt || backendStatus.lastPublishedAt;
 
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-      {/* Editorial Obsidian Showcase Hero */}
-      <section className="tp-card tp-atelier-obsidian">
-        <div className="tp-card-header" style={{ marginBottom: "14px" }}>
-          <div style={{ minWidth: 0, flex: "1 1 320px" }}>
-            <div
-              className="tp-studio-brand-eyebrow"
-              style={{ marginBottom: "8px", color: "var(--studio-ice)", letterSpacing: "0.18em" }}
-            >
-              ATELIER PUBLISHING WORKSPACE · PHONE &amp; DESKTOP
-            </div>
-            <h2
-              className="tp-card-title"
-              style={{
-                fontSize: "clamp(26px, 5vw, 34px)",
-                color: "#FAF8F5",
-                letterSpacing: "-0.025em",
-                lineHeight: 1.04,
-              }}
-            >
-              Welcome back, {admin?.name || admin?.email || "Studio Director"}
-            </h2>
-            <p
-              className="tp-card-desc"
-              style={{ maxWidth: "620px", color: "rgba(250, 248, 245, 0.72)", marginTop: "8px" }}
-            >
-              Edit editorial copy, Ladakh itineraries, and ImageKit visuals for{" "}
-              <strong style={{ color: "#FAF8F5" }}>The Tinted Pass</strong>. Drafts save safely to
-              Cloudflare D1 and go live on publish.
-            </p>
-          </div>
-          <div className="tp-hero-actions" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            <button type="button" className="tp-btn tp-btn-glass-dark" onClick={onRefreshBackend}>
-              Refresh Status
-            </button>
-            <button type="button" className="tp-btn tp-btn-coral" onClick={onOpenPreview}>
-              Preview Draft
-              <ArrowUpRight size={14} />
-            </button>
-          </div>
-        </div>
+  const totalVisits = analytics?.summary?.totalViews ?? 0;
+  const viewsToday = analytics?.summary?.viewsToday ?? 0;
+  const conversionPct = analytics?.summary?.conversionRatePct ?? 0;
+  const topCountryName = analytics?.topCountries?.[0]?.name || "No visits yet";
 
-        <div className="tp-dotted-row dark">
-          <span className="tp-dotted-label dark" style={{ fontFamily: "var(--font-mono)", fontSize: "10.5px" }}>
-            D1 PIPELINE
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+      {/* Primary Bento Grid: 1 Solid Standout Card + 4 Headline Tiles */}
+      <section className="tp-bento-grid" aria-label="Studio status summary">
+        {/* ONE Solid Black Standout Tile (Inverts to off-white in dark mode) */}
+        <article className="tp-card tp-card-solid tp-bento-tile tp-bento-span-2">
+          <div className="tp-bento-head">
+            <span className="tp-bento-label">
+              Live website · {backendStatus.backendConnected ? "Connected" : "Offline"}
+            </span>
+            <span className="tp-pill dark-glass">
+              {hasUnsavedChanges
+                ? "Unsaved edits"
+                : hasUnpublishedChanges
+                ? "Draft ready"
+                : "Up to date"}
+            </span>
+          </div>
+
+          <div className="tp-bento-value-row">
+            <span className="tp-bento-num">
+              {publishedVersion ? `v${publishedVersion}` : "Ready"}
+            </span>
+            <span className="tp-bento-unit">live</span>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: "10px",
+              flexWrap: "wrap",
+            }}
+          >
+            <span className="tp-bento-detail" style={{ color: "var(--studio-solid-muted)" }}>
+              {lastPublishedAt
+                ? `Published ${formatDisplayDate(lastPublishedAt)}`
+                : `Signed in as ${admin?.name || admin?.email || "Admin"}`}
+            </span>
+            <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+              <button
+                type="button"
+                className="tp-btn tp-btn-glass-dark"
+                style={{ minHeight: "38px", padding: "0 14px", fontSize: "13px" }}
+                onClick={onRefreshBackend}
+              >
+                <RefreshCw size={14} strokeWidth={1.5} />
+                Refresh
+              </button>
+              <button
+                type="button"
+                className="tp-btn tp-btn-glass-dark"
+                style={{ minHeight: "38px", padding: "0 14px", fontSize: "13px" }}
+                onClick={onOpenPreview}
+              >
+                Preview
+                <ArrowUpRight size={14} strokeWidth={1.5} />
+              </button>
+            </div>
+          </div>
+        </article>
+
+        {/* Tile 1: Website Visits (Tappable -> Audience) */}
+        <button
+          type="button"
+          className="tp-card tp-bento-tile tp-bento-tappable tp-bento-span-1"
+          style={{ textAlign: "left" }}
+          onClick={() => onNavigate("audience")}
+        >
+          <div className="tp-bento-head">
+            <span className="tp-bento-label">Visits (30d)</span>
+            <span className="tp-bento-arrow" aria-hidden="true">
+              <ArrowUpRight size={14} strokeWidth={1.5} />
+            </span>
+          </div>
+
+          <div className="tp-bento-value-row">
+            <span className="tp-bento-num">{totalVisits}</span>
+            <span className="tp-bento-unit">views</span>
+          </div>
+
+          <span className="tp-bento-detail">
+            {viewsToday} today · {topCountryName}
           </span>
-          <span className="tp-dotted-leader dark" aria-hidden="true" />
-          <span className="tp-dotted-val dark">
-            {publishedVersion ? `Live v${publishedVersion}` : "Ready"} · {configuredAssets}/{assetList.length} Slots
+        </button>
+
+        {/* Tile 2: New Enquiries (Tappable -> Enquiries) */}
+        <button
+          type="button"
+          className="tp-card tp-bento-tile tp-bento-tappable tp-bento-span-1"
+          style={{ textAlign: "left" }}
+          onClick={() => onNavigate("enquiries")}
+        >
+          <div className="tp-bento-head">
+            <span className="tp-bento-label">
+              Enquiries
+              {enquiriesSummary.new > 0 && (
+                <span
+                  className="tp-status-dot"
+                  style={{ marginLeft: "6px", verticalAlign: "middle" }}
+                  aria-label="New leads"
+                />
+              )}
+            </span>
+            <span className="tp-bento-arrow" aria-hidden="true">
+              <ArrowUpRight size={14} strokeWidth={1.5} />
+            </span>
+          </div>
+
+          <div className="tp-bento-value-row">
+            <span className="tp-bento-num">
+              {enquiriesSummary.new > 0 ? enquiriesSummary.new : enquiriesSummary.total}
+            </span>
+            <span className="tp-bento-unit">
+              {enquiriesSummary.new > 0 ? "new" : "total"}
+            </span>
+          </div>
+
+          <span className="tp-bento-detail">
+            {conversionPct}% visitor conversion
           </span>
-        </div>
+        </button>
       </section>
 
       {/* Non-destructive Legacy localStorage Import Card */}
       {legacyImport?.hasImportableChanges && (
-        <section
-          className="tp-card"
-          style={{
-            borderColor: "#f59e0b",
-            background: "var(--studio-amber-bg)",
-          }}
-        >
+        <section className="tp-card" style={{ background: "var(--studio-amber-bg)" }}>
           <div className="tp-card-header" style={{ marginBottom: "10px" }}>
             <div>
-              <div className="tp-studio-brand-eyebrow" style={{ color: "var(--studio-amber)" }}>
-                LEGACY BROWSER EDITS DETECTED
-              </div>
-              <h3 className="tp-card-title" style={{ fontSize: "19px" }}>
-                Import Previous Local Edits into D1 Draft?
-              </h3>
-              <p className="tp-card-desc" style={{ color: "#78350f" }}>
-                Your browser has older edits stored in <code>localStorage</code> that differ from
-                the current D1 draft. Importing saves them only as a <strong>D1 Draft</strong>—your
-                live published website will not change until you click Publish, and existing{" "}
-                <code>localStorage</code> remains intact.
+              <h3 className="tp-card-title">Import previous local edits?</h3>
+              <p className="tp-card-desc">
+                Your browser has older edits stored in <code>localStorage</code> that differ from the
+                current D1 draft. Importing saves them only into D1 Draft—your live site stays unchanged.
               </p>
             </div>
           </div>
@@ -192,22 +264,19 @@ export default function AdminDashboard({
           <div
             style={{
               background: "var(--studio-surface)",
-              border: "1px solid #fde68a",
-              borderRadius: "8px",
-              padding: "10px 12px",
-              fontSize: "12px",
-              marginBottom: "12px",
+              borderRadius: "16px",
+              padding: "12px 14px",
+              fontSize: "13px",
+              marginBottom: "14px",
             }}
           >
             <div>
-              <strong>Changed fields detected:</strong>{" "}
-              {legacyImport.changedKeys.join(", ")}
+              <strong>Changed fields:</strong> {legacyImport.changedKeys.join(", ")}
             </div>
             {legacyImport.excludedBase64Slots.length > 0 && (
               <div style={{ marginTop: "4px", color: "var(--studio-amber)" }}>
-                <strong>Skipped local base64 image blobs:</strong>{" "}
-                {legacyImport.excludedBase64Slots.join(", ")} (large inline data URIs are excluded
-                from D1; use HTTPS/ImageKit URLs instead).
+                Skipped inline base64 blobs ({legacyImport.excludedBase64Slots.join(", ")}); use HTTPS
+                URLs in Media Library.
               </div>
             )}
           </div>
@@ -219,79 +288,17 @@ export default function AdminDashboard({
               disabled={isImportingLegacy}
               onClick={onImportLegacyDraft}
             >
-              <UploadCloud size={14} />
-              {isImportingLegacy ? "Importing into D1 Draft..." : "Import Local Edits to D1 Draft"}
+              <UploadCloud size={15} strokeWidth={1.5} />
+              {isImportingLegacy ? "Importing…" : "Import to D1 Draft"}
             </button>
             <button type="button" className="tp-btn" onClick={onDismissLegacyImport}>
-              Dismiss for Now
+              Dismiss
             </button>
           </div>
         </section>
       )}
 
-      {/* Publishing & Backend Status Grid */}
-      <div className="tp-grid-3 tp-status-grid">
-        <div className="tp-card">
-          <div className="tp-card-header" style={{ marginBottom: "8px" }}>
-            <h3 className="tp-card-title" style={{ fontSize: "19px" }}>
-              Backend Connection
-            </h3>
-            <span className={`tp-pill ${backendStatus.backendConnected ? "success" : "danger"}`}>
-              {backendStatus.backendConnected ? "Worker Connected" : "Worker Offline"}
-            </span>
-          </div>
-          <p className="tp-card-desc">
-            {backendStatus.backendConnected
-              ? `Cloudflare Worker API responding · D1 status: ${backendStatus.databaseStatus}.`
-              : "Worker backend is currently unreachable. Save and Publish require an active Worker connection."}
-          </p>
-        </div>
-
-        <div className="tp-card">
-          <div className="tp-card-header" style={{ marginBottom: "8px" }}>
-            <h3 className="tp-card-title" style={{ fontSize: "19px" }}>
-              Website Publishing Status
-            </h3>
-            <span
-              className={`tp-pill ${
-                publishedMeta?.exists || backendStatus.contentInitialized ? "success" : "neutral"
-              }`}
-            >
-              {publishedVersion ? `Published v${publishedVersion}` : "Not Published"}
-            </span>
-          </div>
-          <p className="tp-card-desc">
-            <strong>Last published:</strong>{" "}
-            {lastPublishedAt ? formatDisplayDate(lastPublishedAt) : "No publish timestamp yet"}
-          </p>
-        </div>
-
-        <div className="tp-card">
-          <div className="tp-card-header" style={{ marginBottom: "8px" }}>
-            <h3 className="tp-card-title" style={{ fontSize: "19px" }}>
-              Draft &amp; Sync Status
-            </h3>
-            <span
-              className={`tp-pill ${
-                hasUnsavedChanges || hasUnpublishedChanges ? "warning" : "success"
-              }`}
-            >
-              {hasUnsavedChanges
-                ? "Unsaved Editor Changes"
-                : hasUnpublishedChanges
-                ? "Unpublished Draft Ready"
-                : "Draft Matches Published"}
-            </span>
-          </div>
-          <p className="tp-card-desc">
-            {draftMeta?.exists
-              ? `D1 Draft v${draftMeta.version} · Saved ${formatDisplayDate(draftMeta.updatedAt)}`
-              : "No D1 draft row saved yet. Click Save Draft to store your first D1 draft."}
-          </p>
-        </div>
-      </div>
-
-      {/* Illuminated Editorial Telemetry & Analytics Charts */}
+      {/* Calm Telemetry Charts (Line Chart + Tick-Mark Dial) */}
       <StudioTelemetryCharts
         enquiries={enquiries}
         enquiriesSummary={enquiriesSummary}
@@ -299,60 +306,12 @@ export default function AdminDashboard({
         sketchbook={sketchbook}
       />
 
-      {/* Business Reach & Visitor Countries Snapshot */}
-      <section className="tp-card">
-        <div className="tp-card-header" style={{ marginBottom: "12px" }}>
-          <div>
-            <div className="tp-studio-brand-eyebrow">BUSINESS REACH // VISITOR ANALYTICS</div>
-            <h3 className="tp-card-title">Visitors, Countries &amp; Conversion</h3>
-            <p className="tp-card-desc">
-              {analytics?.summary
-                ? `${analytics.summary.totalViews} visits (${analytics.summary.viewsToday} today) · ${analytics.summary.uniqueVisitors} unique visitors · ${analytics.summary.conversionRatePct}% lead conversion.`
-                : "Live Cloudflare Edge traffic metrics & country breakdown from D1."}
-            </p>
-          </div>
-          <button type="button" className="tp-btn" onClick={() => onNavigate("audience")}>
-            <BarChart3 size={14} />
-            Open Audience
-          </button>
-        </div>
-
-        <div className="tp-kpi-grid">
-          <div className="tp-meter-block">
-            <span className="tp-field-hint">VISITS ({analytics?.days || 30}D)</span>
-            <strong style={{ fontFamily: "var(--font-display)", fontSize: "22px" }}>
-              {analytics?.summary?.totalViews ?? 0}
-            </strong>
-          </div>
-          <div className="tp-meter-block">
-            <span className="tp-field-hint">TODAY</span>
-            <strong style={{ fontFamily: "var(--font-display)", fontSize: "22px" }}>
-              {analytics?.summary?.viewsToday ?? 0}
-            </strong>
-          </div>
-          <div className="tp-meter-block">
-            <span className="tp-field-hint">TOP COUNTRY</span>
-            <strong style={{ fontFamily: "var(--font-display)", fontSize: "18px" }}>
-              {analytics?.topCountries?.[0]?.name || "—"}
-            </strong>
-          </div>
-          <div className="tp-meter-block">
-            <span className="tp-field-hint">CONVERSION</span>
-            <strong style={{ fontFamily: "var(--font-display)", fontSize: "22px", color: "var(--studio-coral)" }}>
-              {analytics?.summary?.conversionRatePct ?? 0}%
-            </strong>
-          </div>
-        </div>
-      </section>
-
-      {/* Quick Links to Major Website Sections */}
+      {/* Quick Action Shortcuts */}
       <section className="tp-card">
         <div className="tp-card-header">
           <div>
-            <h3 className="tp-card-title">Edit Website Sections</h3>
-            <p className="tp-card-desc">
-              Jump directly to any page workspace, book volume, media slot, or global studio setting.
-            </p>
+            <h3 className="tp-card-title">Edit website sections</h3>
+            <p className="tp-card-desc">Jump straight to any page, book, photo slot, or setting.</p>
           </div>
         </div>
 
@@ -364,110 +323,64 @@ export default function AdminDashboard({
                 key={section.id}
                 type="button"
                 onClick={() => onNavigate(section.id)}
-                className="tp-card tp-card-interactive"
-                style={{
-                  textAlign: "left",
-                  cursor: "pointer",
-                  padding: "14px",
-                  background: "var(--studio-surface-soft)",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "6px",
-                }}
+                className="tp-shortcut-btn"
               >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "6px",
-                    width: "100%",
-                  }}
-                >
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "7px",
-                      fontWeight: 600,
-                      fontSize: "13.5px",
-                      color: "var(--studio-ink)",
-                      minWidth: 0,
-                    }}
-                  >
-                    <Icon size={15} color="var(--studio-earth)" style={{ flexShrink: 0 }} />
-                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {section.title}
-                    </span>
+                <div className="tp-shortcut-top">
+                  <span className="tp-shortcut-icon-circle">
+                    <Icon size={17} strokeWidth={1.5} />
                   </span>
-                  <ArrowRight size={13} color="var(--studio-ink-muted)" style={{ flexShrink: 0 }} />
+                  <ArrowUpRight size={15} strokeWidth={1.5} color="var(--studio-ink-secondary)" />
                 </div>
-                <span
-                  style={{
-                    fontSize: "11.5px",
-                    color: "var(--studio-ink-muted)",
-                    lineHeight: 1.4,
-                    display: "-webkit-box",
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: "vertical",
-                    overflow: "hidden",
-                  }}
-                >
-                  {section.desc}
-                </span>
+                <div>
+                  <div className="tp-shortcut-title">{section.title}</div>
+                  <div className="tp-shortcut-hint">{section.hint}</div>
+                </div>
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* Bottom Split: Recent Enquiries & Media Library Overview */}
+      {/* Bottom Split: Recent Enquiries & Media Overview */}
       <div className="tp-grid-2">
         <section className="tp-card">
           <div className="tp-card-header">
             <div>
-              <h3 className="tp-card-title">Recent Enquiries</h3>
+              <h3 className="tp-card-title">Recent enquiries</h3>
               <p className="tp-card-desc">
-                {enquiriesSummary.total} total in D1 · {enquiriesSummary.new} new ·{" "}
-                {enquiriesSummary.contacted} contacted · {enquiriesSummary.resolved} resolved.
+                {enquiriesSummary.total} total · {enquiriesSummary.new} new · {enquiriesSummary.resolved}{" "}
+                resolved
               </p>
             </div>
             <button type="button" className="tp-btn" onClick={() => onNavigate("enquiries")}>
-              <Inbox size={14} />
-              Open Enquiries
+              <Inbox size={15} strokeWidth={1.5} />
+              View all
             </button>
           </div>
 
           {recentEnquiries.length === 0 ? (
-            <p className="tp-card-desc">No customer enquiries recorded in D1 yet.</p>
+            <p className="tp-card-desc">No enquiries recorded yet.</p>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            <div className="tp-list-stack">
               {recentEnquiries.map((enq) => (
-                <div
-                  key={enq.id}
-                  style={{
-                    padding: "10px 12px",
-                    borderRadius: "8px",
-                    border: "1px solid var(--studio-border)",
-                    background: "var(--studio-surface-soft)",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: "10px",
-                  }}
-                >
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: "13px", fontWeight: 600 }}>{enq.name}</div>
-                    <div
-                      style={{
-                        fontSize: "11.5px",
-                        color: "var(--studio-ink-muted)",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {enq.email} · {enq.expedition || "General Enquiry"}
+                <div key={enq.id} className="tp-list-row">
+                  <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
+                    <span className="tp-list-avatar">{getInitials(enq.name)}</span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: "14px", fontWeight: 500, color: "var(--studio-ink)" }}>
+                        {enq.name}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: "13px",
+                          color: "var(--studio-ink-secondary)",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {enq.expedition || enq.email}
+                      </div>
                     </div>
                   </div>
                   <span
@@ -479,7 +392,11 @@ export default function AdminDashboard({
                         : "success"
                     }`}
                   >
-                    {enq.status === "new" ? "New" : enq.status === "contacted" ? "Contacted" : "Resolved"}
+                    {enq.status === "new"
+                      ? "New"
+                      : enq.status === "contacted"
+                      ? "Contacted"
+                      : "Resolved"}
                   </span>
                 </div>
               ))}
@@ -490,76 +407,48 @@ export default function AdminDashboard({
         <section className="tp-card">
           <div className="tp-card-header">
             <div>
-              <h3 className="tp-card-title">Media Library Overview</h3>
+              <h3 className="tp-card-title">Media overview</h3>
               <p className="tp-card-desc">
-                {configuredAssets} of {assetList.length} website slots assigned in draft ·{" "}
-                {mediaSummary.activeCount} active / {mediaSummary.archivedCount} archived D1 assets.
+                {configuredAssets} of {assetList.length} page slots filled · {mediaSummary.activeCount}{" "}
+                active files
               </p>
             </div>
             <button type="button" className="tp-btn" onClick={() => onNavigate("media")}>
-              <FileText size={14} />
-              Open Media
+              <ImageIcon size={15} strokeWidth={1.5} />
+              View all
             </button>
           </div>
 
-          <div className="tp-media-overview-grid">
+          <div className="tp-list-stack">
             {assetList.slice(0, 4).map((slot) => (
-              <div
-                key={slot.id}
-                style={{
-                  border: "1px solid var(--studio-border)",
-                  borderRadius: "9px",
-                  overflow: "hidden",
-                  background: "var(--studio-surface-soft)",
-                }}
-              >
-                <div
-                  style={{
-                    height: "76px",
-                    background: slot.placeholderColor || "#adefea",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    overflow: "hidden",
-                  }}
-                >
-                  {slot.src ? (
-                    <img
-                      src={slot.src}
-                      alt={slot.alt || slot.title}
-                      style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                    />
-                  ) : (
-                    <span
+              <div key={slot.id} className="tp-list-row">
+                <div style={{ display: "flex", alignItems: "center", gap: "12px", minWidth: 0 }}>
+                  <div
+                    className="tp-list-thumb"
+                    style={{ background: slot.placeholderColor || "var(--studio-surface-soft)" }}
+                  >
+                    {slot.src && <img src={slot.src} alt={slot.alt || slot.title} />}
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <div
                       style={{
-                        fontFamily: "var(--font-mono)",
-                        fontSize: "9.5px",
-                        color: "#334155",
-                        background: "rgba(255,255,255,0.75)",
-                        padding: "2px 6px",
-                        borderRadius: "4px",
+                        fontSize: "14px",
+                        fontWeight: 500,
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
                       }}
                     >
-                      Placeholder
-                    </span>
-                  )}
-                </div>
-                <div style={{ padding: "8px 10px" }}>
-                  <div
-                    style={{
-                      fontSize: "11.5px",
-                      fontWeight: 600,
-                      whiteSpace: "nowrap",
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                    }}
-                  >
-                    {slot.title}
-                  </div>
-                  <div style={{ fontFamily: "var(--font-mono)", fontSize: "9.5px", color: "var(--studio-ink-muted)" }}>
-                    {slot.page}
+                      {slot.title}
+                    </div>
+                    <div style={{ fontSize: "13px", color: "var(--studio-ink-secondary)" }}>
+                      {slot.page}
+                    </div>
                   </div>
                 </div>
+                <span className={`tp-pill ${slot.src ? "success" : "neutral"}`}>
+                  {slot.src ? "Assigned" : "Empty"}
+                </span>
               </div>
             ))}
           </div>

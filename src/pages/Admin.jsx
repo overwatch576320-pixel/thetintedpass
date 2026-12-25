@@ -21,6 +21,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  MoreHorizontal,
   RefreshCw,
   Save,
   Send,
@@ -71,23 +72,33 @@ import WebsiteSettings from "../components/admin/WebsiteSettings";
 import "../styles/adminStudio.css";
 
 const NAV_ITEMS = [
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, group: "STUDIO" },
-  { id: "content", label: "Website Content", icon: FileText, group: "PUBLISHING" },
-  { id: "sketchbook", label: "Sketchbook", icon: BookOpen, group: "PUBLISHING" },
-  { id: "media", label: "Media Library", icon: ImageIcon, group: "PUBLISHING" },
-  { id: "audience", label: "Audience", icon: BarChart3, group: "OPERATIONS" },
-  { id: "enquiries", label: "Enquiries", icon: Inbox, group: "OPERATIONS" },
-  { id: "settings", label: "Website Settings", icon: Settings, group: "OPERATIONS" },
+  { id: "dashboard", label: "Overview", icon: LayoutDashboard, group: "Studio" },
+  { id: "content", label: "Website Content", icon: FileText, group: "Publishing" },
+  { id: "sketchbook", label: "Sketchbook", icon: BookOpen, group: "Publishing" },
+  { id: "media", label: "Media Library", icon: ImageIcon, group: "Publishing" },
+  { id: "audience", label: "Audience", icon: BarChart3, group: "Operations" },
+  { id: "enquiries", label: "Enquiries", icon: Inbox, group: "Operations" },
+  { id: "settings", label: "Settings", icon: Settings, group: "Operations" },
 ];
 
 const PAGE_TITLES = {
-  dashboard: "Editorial Studio Overview",
-  content: "Website Content Editor",
-  sketchbook: "Atelier 5-Book Sketchbook",
-  media: "Visual Media Library",
-  audience: "Audience & Traffic Telemetry",
-  enquiries: "Private Enquiries Desk",
-  settings: "Website Settings",
+  dashboard: "Studio Overview",
+  content: "Website Content",
+  sketchbook: "Five-Book Sketchbook",
+  media: "Media Library",
+  audience: "Audience",
+  enquiries: "Enquiries",
+  settings: "Settings",
+};
+
+const PAGE_SUBTITLES = {
+  dashboard: "At-a-glance status for your live website, recent visitor reach, and incoming enquiries.",
+  content: "Update headlines, stories, Ladakh journeys, and contact copy in your D1 draft.",
+  sketchbook: "Organize covers, chapter folios, and visibility across all five hardcover books.",
+  media: "Upload photos directly to ImageKit or assign curated URLs across site slots.",
+  audience: "See where visitors come from, which pages perform best, and lead conversion.",
+  enquiries: "Read private guest messages, update status pills, and keep studio notes.",
+  settings: "Manage shared contact details, global headers, and two-factor security.",
 };
 
 function formatShortTime(iso) {
@@ -106,6 +117,9 @@ function readInitialStudioTheme() {
     if (typeof window !== "undefined") {
       const saved = window.localStorage.getItem(STUDIO_THEME_STORAGE_KEY);
       if (saved === "dark" || saved === "light") return saved;
+      if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+        return "dark";
+      }
     }
   } catch {
     // ignore storage access issues
@@ -793,40 +807,26 @@ function AdminStudioWorkspace({
     executeNavigation(target);
   };
 
-  const groups = ["STUDIO", "PUBLISHING", "OPERATIONS"];
+  const groups = ["Studio", "Publishing", "Operations"];
   const assetSlots = Object.values(draftContent?.assets || {});
   const configuredSlotCount = assetSlots.filter((s) => Boolean(s?.src)).length;
+  const isSketchbookTab = activeNav === "sketchbook";
+  const activeHasUnsaved = isSketchbookTab ? hasUnsavedSketchbookChanges : hasUnsavedChanges;
+  const activeHasUnpublished = isSketchbookTab ? hasUnpublishedSketchbookChanges : hasUnpublishedChanges;
+  const activeIsSaving = isSketchbookTab ? isSavingSketchbook : isSavingDraft;
+  const activeIsPublishing = isSketchbookTab ? isPublishingSketchbook : isPublishing;
+  const showFloatingSavePill = activeHasUnsaved || activeHasUnpublished;
+  const isMoreTabActive = activeNav === "sketchbook" || activeNav === "audience" || activeNav === "settings";
 
   return (
     <div className="tp-studio" data-studio-theme={studioTheme}>
-      {/* Mobile Slide-out Backdrop */}
-      <div
-        className={`tp-mobile-drawer-backdrop ${isMobileNavOpen ? "is-open" : ""}`}
-        onClick={() => setIsMobileNavOpen(false)}
-        aria-hidden="true"
-      />
-
-      {/* Left Editorial Studio Sidebar */}
-      <aside
-        className={`tp-studio-sidebar ${isMobileNavOpen ? "is-open" : ""}`}
-        aria-label="Admin Studio Navigation"
-      >
+      {/* Quiet Left Sidebar (Computers) */}
+      <aside className="tp-studio-sidebar" aria-label="Admin Studio Navigation">
         <div className="tp-studio-brand-block">
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div>
-              <div className="tp-studio-brand-eyebrow">PUBLISHING ATELIER</div>
-              <h1 className="tp-studio-brand-title">The Tinted Pass</h1>
-              <div className="tp-studio-brand-sub">Editorial CMS · D1 Connected</div>
-            </div>
-            <button
-              type="button"
-              className="tp-studio-mobile-menu-btn"
-              style={{ width: "34px", height: "34px" }}
-              onClick={() => setIsMobileNavOpen(false)}
-              aria-label="Close navigation menu"
-            >
-              <X size={16} />
-            </button>
+          <div className="tp-studio-brand-eyebrow">Studio workspace</div>
+          <h1 className="tp-studio-brand-title">The Tinted Pass</h1>
+          <div className="tp-studio-brand-sub">
+            {backendStatus.backendConnected ? "Connected to D1" : "Worker offline"}
           </div>
         </div>
 
@@ -838,8 +838,10 @@ function AdminStudioWorkspace({
                 const Icon = item.icon;
                 const active = activeNav === item.id;
                 let badge = null;
+                let isAccentBadge = false;
                 if (item.id === "enquiries" && enquiriesSummary.total > 0) {
-                  badge = enquiriesSummary.new > 0 ? `${enquiriesSummary.new} new` : enquiriesSummary.total;
+                  badge = enquiriesSummary.new > 0 ? `${enquiriesSummary.new}` : `${enquiriesSummary.total}`;
+                  isAccentBadge = enquiriesSummary.new > 0;
                 } else if (item.id === "media") {
                   badge = `${configuredSlotCount}/${assetSlots.length}`;
                 } else if (item.id === "sketchbook") {
@@ -854,10 +856,14 @@ function AdminStudioWorkspace({
                     className={`tp-studio-nav-item ${active ? "active" : ""}`}
                   >
                     <span className="tp-studio-nav-item-main">
-                      <Icon size={16} />
+                      <Icon size={17} strokeWidth={1.5} />
                       <span>{item.label}</span>
                     </span>
-                    {badge !== null && <span className="tp-studio-nav-badge">{badge}</span>}
+                    {badge !== null && (
+                      <span className={`tp-studio-nav-badge ${isAccentBadge ? "accent" : ""}`}>
+                        {badge}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -867,23 +873,23 @@ function AdminStudioWorkspace({
 
         <div className="tp-studio-sidebar-footer">
           <div className="tp-studio-admin-chip" title="Verified Administrator Session">
-            <span className="tp-studio-admin-role">Verified Administrator</span>
+            <span className="tp-studio-admin-role">Signed in as</span>
             <span className="tp-studio-admin-email">{admin?.name || admin?.email}</span>
           </div>
 
           <div className="tp-studio-footer-links">
-            <Link to="/" target="_blank" className="tp-btn tp-btn-ghost" style={{ fontSize: "12px" }}>
-              <ExternalLink size={13} />
-              View Site
+            <Link to="/" target="_blank" className="tp-btn tp-btn-ghost" style={{ minHeight: "40px", fontSize: "13px" }}>
+              <ExternalLink size={14} strokeWidth={1.5} />
+              View site
             </Link>
             <button
               type="button"
               onClick={onSignOut}
-              className="tp-btn tp-btn-danger"
-              style={{ minHeight: "32px", padding: "4px 10px", fontSize: "12px" }}
+              className="tp-btn tp-btn-ghost"
+              style={{ minHeight: "40px", fontSize: "13px", color: "var(--studio-crimson)" }}
             >
-              <LogOut size={13} />
-              Sign Out
+              <LogOut size={14} strokeWidth={1.5} />
+              Sign out
             </button>
           </div>
         </div>
@@ -891,140 +897,58 @@ function AdminStudioWorkspace({
 
       {/* Main Workspace Area */}
       <div className="tp-studio-main">
-        {/* Sticky Top Header */}
+        {/* Clean Header */}
         <header className="tp-studio-topbar">
           <div className="tp-studio-topbar-row">
-            <div className="tp-studio-topbar-left" style={{ flex: "1 1 auto" }}>
-              <button
-                type="button"
-                className="tp-studio-mobile-menu-btn"
-                onClick={() => setIsMobileNavOpen(true)}
-                aria-label="Open studio navigation"
-              >
-                <Menu size={18} />
-              </button>
+            <div className="tp-studio-topbar-left">
               <div style={{ minWidth: 0, flex: 1 }}>
                 <h2 className="tp-studio-page-heading">{PAGE_TITLES[activeNav] || "Studio"}</h2>
-                <div className="tp-studio-status-row" style={{ marginTop: "4px" }}>
-                  <span className={`tp-pill ${backendStatus.backendConnected ? "success" : "danger"}`}>
-                    {backendStatus.backendConnected ? "Backend Connected" : "Worker Offline"}
-                  </span>
-                  {(activeNav === "sketchbook" ? hasUnsavedSketchbookChanges : hasUnsavedChanges) && (
-                    <span className="tp-pill warning">Unsaved Changes</span>
-                  )}
-                  {!(activeNav === "sketchbook" ? hasUnsavedSketchbookChanges : hasUnsavedChanges) &&
-                    (activeNav === "sketchbook" ? hasUnpublishedSketchbookChanges : hasUnpublishedChanges) && (
-                      <span className="tp-pill warning">Unpublished Draft</span>
-                    )}
-                </div>
+                <p className="tp-studio-page-subtitle">
+                  {PAGE_SUBTITLES[activeNav] || "Manage website content, media, and enquiries."}
+                </p>
               </div>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
+            <div className="tp-studio-topbar-right">
+              <div className="tp-studio-topbar-actions desktop-only" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <button type="button" className="tp-btn" onClick={() => setIsPreviewOpen(true)}>
+                  <Eye size={15} strokeWidth={1.5} />
+                  Preview Draft
+                </button>
+              </div>
+
               <button
                 type="button"
                 className="tp-theme-toggle-btn"
                 onClick={onToggleTheme}
                 aria-label={studioTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                title={studioTheme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                title={studioTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
               >
-                {studioTheme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+                {studioTheme === "dark" ? <Sun size={16} strokeWidth={1.5} /> : <Moon size={16} strokeWidth={1.5} />}
                 <span className="tp-theme-toggle-label">
                   {studioTheme === "dark" ? "Light" : "Dark"}
                 </span>
               </button>
-
-              <div className="tp-studio-topbar-actions desktop-only">
-                <button
-                  type="button"
-                  className="tp-btn"
-                  disabled={
-                    activeNav === "sketchbook"
-                      ? isSavingSketchbook || isPublishingSketchbook
-                      : isSavingDraft || isPublishing
-                  }
-                  onClick={() =>
-                    activeNav === "sketchbook" ? handleSaveSketchbookDraft() : handleSaveDraft()
-                  }
-                >
-                  <Save size={14} />
-                  {(activeNav === "sketchbook" ? isSavingSketchbook : isSavingDraft)
-                    ? "Saving..."
-                    : "Save Draft"}
-                </button>
-                <button type="button" className="tp-btn" onClick={() => setIsPreviewOpen(true)}>
-                  <Eye size={14} />
-                  Preview Draft
-                </button>
-                <button
-                  type="button"
-                  className="tp-btn tp-btn-accent"
-                  disabled={
-                    activeNav === "sketchbook"
-                      ? isPublishingSketchbook || isSavingSketchbook
-                      : isPublishing || isSavingDraft
-                  }
-                  onClick={activeNav === "sketchbook" ? handlePublishSketchbook : handlePublish}
-                >
-                  <Send size={14} />
-                  {(activeNav === "sketchbook" ? isPublishingSketchbook : isPublishing)
-                    ? "Publishing..."
-                    : (activeNav === "sketchbook" ? hasUnsavedSketchbookChanges : hasUnsavedChanges)
-                    ? "Save & Publish"
-                    : "Publish"}
-                </button>
-              </div>
             </div>
           </div>
-
-          {/* Phone Quick-Nav Horizontal Pill Strip */}
-          <nav className="tp-mobile-quick-nav" aria-label="Quick Studio Navigation">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = activeNav === item.id;
-              let badge = null;
-              if (item.id === "enquiries" && enquiriesSummary.total > 0) {
-                badge = enquiriesSummary.new > 0 ? `${enquiriesSummary.new}` : `${enquiriesSummary.total}`;
-              } else if (item.id === "sketchbook") {
-                badge = "5";
-              }
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleNavigate(item.id)}
-                  className={`tp-mobile-quick-pill ${active ? "active" : ""}`}
-                >
-                  <Icon size={14} />
-                  <span>{item.id === "content" ? "Content" : item.id === "settings" ? "Settings" : item.label}</span>
-                  {badge !== null && <span className="tp-mobile-quick-badge">{badge}</span>}
-                </button>
-              );
-            })}
-          </nav>
         </header>
 
         {/* Scrollable Workspace Content */}
         <main className="tp-studio-content">
           {!recoveryWarningDismissed && (
             <div
-              className="tp-notice-banner warning"
+              className="tp-notice-banner info"
               role="alert"
               style={{
-                background: "var(--studio-amber-bg)",
-                borderColor: "#fde68a",
-                color: "var(--studio-amber)",
                 justifyContent: "space-between",
                 gap: "12px",
                 flexWrap: "wrap",
               }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", flex: "1 1 320px" }}>
-                <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", flex: "1 1 320px" }}>
+                <AlertTriangle size={18} strokeWidth={1.5} style={{ flexShrink: 0 }} />
                 <span>
-                  <strong>One-Time Recovery Codes Not Confirmed:</strong> You reloaded or navigated away before
-                  confirming your backup codes. Initial codes are shown only once—if you did not save them,
-                  regenerate a new set in Website Settings.
+                  Backup recovery codes have not been confirmed yet. Save them or generate a fresh set in Settings.
                 </span>
               </div>
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -1033,7 +957,7 @@ function AdminStudioWorkspace({
                   className="tp-btn"
                   onClick={() => handleNavigate("settings")}
                 >
-                  Open Website Settings
+                  Open Settings
                 </button>
                 <button
                   type="button"
@@ -1043,7 +967,7 @@ function AdminStudioWorkspace({
                     setRecoveryWarningDismissed(true);
                   }}
                 >
-                  I Saved Them (Dismiss)
+                  I saved them
                 </button>
               </div>
             </div>
@@ -1175,64 +1099,198 @@ function AdminStudioWorkspace({
           )}
         </main>
 
-        {/* Persistent Mobile Action Bar */}
-        <div className="tp-mobile-bottom-bar">
+        {/* Floating White Save/Publish Pill (Appears only when changes or unpublished draft exist) */}
+        {showFloatingSavePill && (
+          <div className="tp-floating-save-pill tp-studio-topbar-actions" role="region" aria-label="Draft changes">
+            <div className="tp-floating-save-status">
+              <span className="tp-status-dot" aria-hidden="true" />
+              <span>{activeHasUnsaved ? "Unsaved changes" : "Unpublished draft"}</span>
+            </div>
+            <div className="tp-floating-save-actions">
+              <button
+                type="button"
+                className="tp-btn"
+                disabled={activeIsSaving || activeIsPublishing}
+                onClick={() =>
+                  isSketchbookTab ? handleSaveSketchbookDraft() : handleSaveDraft()
+                }
+              >
+                <Save size={14} strokeWidth={1.5} />
+                {activeIsSaving ? "Saving…" : "Save Draft"}
+              </button>
+              <button
+                type="button"
+                className="tp-btn tp-btn-primary"
+                disabled={activeIsPublishing || activeIsSaving}
+                onClick={isSketchbookTab ? handlePublishSketchbook : handlePublish}
+              >
+                <Send size={14} strokeWidth={1.5} />
+                {activeIsPublishing ? "Publishing…" : "Publish"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Phone Floating Dark Bottom Tab Bar */}
+        <nav className="tp-phone-dock" aria-label="Studio Mobile Navigation">
+          {[
+            { id: "dashboard", label: "Overview", icon: LayoutDashboard },
+            { id: "content", label: "Content", icon: FileText },
+            { id: "media", label: "Media", icon: ImageIcon },
+            {
+              id: "enquiries",
+              label: "Enquiries",
+              icon: Inbox,
+              dot: enquiriesSummary.new > 0,
+            },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeNav === tab.id && !isMobileNavOpen;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                className={`tp-phone-tab ${isActive ? "active" : ""}`}
+                onClick={() => handleNavigate(tab.id)}
+              >
+                <Icon size={18} strokeWidth={1.5} />
+                <span>{tab.label}</span>
+                {tab.dot && <span className="tp-phone-tab-dot" aria-hidden="true" />}
+              </button>
+            );
+          })}
           <button
             type="button"
-            className="tp-btn tp-btn-primary"
-            disabled={
-              activeNav === "sketchbook"
-                ? isSavingSketchbook || isPublishingSketchbook
-                : isSavingDraft || isPublishing
-            }
-            onClick={() =>
-              activeNav === "sketchbook" ? handleSaveSketchbookDraft() : handleSaveDraft()
-            }
+            className={`tp-phone-tab ${isMobileNavOpen || isMoreTabActive ? "active" : ""}`}
+            onClick={() => setIsMobileNavOpen((prev) => !prev)}
+            aria-expanded={isMobileNavOpen}
           >
-            <Save size={14} />
-            {(activeNav === "sketchbook" ? isSavingSketchbook : isSavingDraft)
-              ? "Saving..."
-              : "Save Draft"}
+            <MoreHorizontal size={18} strokeWidth={1.5} />
+            <span>More</span>
           </button>
-          <button type="button" className="tp-btn" onClick={() => setIsPreviewOpen(true)}>
-            <Eye size={14} />
-            Preview
-          </button>
-          <button
-            type="button"
-            className="tp-btn tp-btn-accent"
-            disabled={
-              activeNav === "sketchbook"
-                ? isPublishingSketchbook || isSavingSketchbook
-                : isPublishing || isSavingDraft
-            }
-            onClick={activeNav === "sketchbook" ? handlePublishSketchbook : handlePublish}
+        </nav>
+
+        {/* Phone "More" Bottom Sheet */}
+        {isMobileNavOpen && (
+          <div
+            className="tp-modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-label="More studio sections"
+            onClick={() => setIsMobileNavOpen(false)}
           >
-            <Send size={14} />
-            {(activeNav === "sketchbook" ? isPublishingSketchbook : isPublishing)
-              ? "Publishing..."
-              : "Publish"}
-          </button>
-        </div>
+            <div className="tp-modal-sheet" onClick={(e) => e.stopPropagation()}>
+              <div className="tp-sheet-handle" aria-hidden="true" />
+              <div className="tp-modal-header">
+                <div>
+                  <h3 className="tp-card-title">More tools</h3>
+                  <p className="tp-card-desc">Sketchbook, audience, preview &amp; session</p>
+                </div>
+                <button
+                  type="button"
+                  className="tp-btn"
+                  style={{ minWidth: "44px", padding: "0 12px" }}
+                  onClick={() => setIsMobileNavOpen(false)}
+                  aria-label="Close more sheet"
+                >
+                  <X size={16} strokeWidth={1.5} />
+                </button>
+              </div>
+              <div className="tp-modal-body" style={{ gap: "10px" }}>
+                {[
+                  { id: "sketchbook", label: "Five-Book Sketchbook", hint: "5 volumes & pages", icon: BookOpen },
+                  { id: "audience", label: "Audience", hint: "Visitors, countries & conversion", icon: BarChart3 },
+                  { id: "settings", label: "Settings", hint: "Contact details & 2FA security", icon: Settings },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const active = activeNav === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="tp-shortcut-btn"
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        background: active ? "var(--studio-solid-bg)" : "var(--studio-surface-soft)",
+                        color: active ? "var(--studio-solid-ink)" : "var(--studio-ink)",
+                      }}
+                      onClick={() => handleNavigate(item.id)}
+                    >
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: "12px" }}>
+                        <span className="tp-shortcut-icon-circle">
+                          <Icon size={17} strokeWidth={1.5} color="var(--studio-ink)" />
+                        </span>
+                        <span>
+                          <span
+                            className="tp-shortcut-title"
+                            style={{ display: "block", color: active ? "var(--studio-solid-ink)" : "var(--studio-ink)" }}
+                          >
+                            {item.label}
+                          </span>
+                          <span
+                            className="tp-shortcut-hint"
+                            style={{ color: active ? "var(--studio-solid-muted)" : "var(--studio-ink-secondary)" }}
+                          >
+                            {item.hint}
+                          </span>
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "10px", marginTop: "4px" }}>
+                  <button
+                    type="button"
+                    className="tp-btn"
+                    onClick={() => {
+                      setIsMobileNavOpen(false);
+                      setIsPreviewOpen(true);
+                    }}
+                  >
+                    <Eye size={15} strokeWidth={1.5} />
+                    Preview Draft
+                  </button>
+                  <Link to="/" target="_blank" className="tp-btn">
+                    <ExternalLink size={15} strokeWidth={1.5} />
+                    View site
+                  </Link>
+                </div>
+
+                <button
+                  type="button"
+                  className="tp-btn tp-btn-danger"
+                  style={{ width: "100%" }}
+                  onClick={() => {
+                    setIsMobileNavOpen(false);
+                    onSignOut();
+                  }}
+                >
+                  <LogOut size={15} strokeWidth={1.5} />
+                  Sign out ({admin?.name || admin?.email})
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Unsaved Sketchbook Navigation Warning Modal */}
         {pendingNavTarget && (
           <div className="tp-modal-backdrop" role="dialog" aria-modal="true" aria-label="Unsaved Sketchbook Changes">
             <div className="tp-modal-sheet" style={{ maxWidth: "460px" }}>
+              <div className="tp-sheet-handle" aria-hidden="true" />
               <div className="tp-modal-header">
                 <div>
-                  <div className="tp-studio-brand-eyebrow" style={{ color: "var(--studio-amber)" }}>
-                    UNSAVED WORK WARNING
-                  </div>
-                  <h3 className="tp-card-title" style={{ fontSize: "19px" }}>
-                    Leave Sketchbook Without Saving?
-                  </h3>
+                  <h3 className="tp-card-title">Leave without saving?</h3>
+                  <p className="tp-card-desc">Unsaved changes in Sketchbook</p>
                 </div>
               </div>
-              <div className="tp-modal-body" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+              <div className="tp-modal-body" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
                 <p className="tp-card-desc" style={{ margin: 0 }}>
                   You have unsaved changes in your Five-Book Sketchbook draft. Save them to D1
-                  before switching sections, or discard your local unsaved edits.
+                  before switching sections, or discard your local edits.
                 </p>
                 <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                   <button
@@ -1279,80 +1337,75 @@ function AdminStudioWorkspace({
       {isPreviewOpen && (
         <div className="tp-modal-backdrop" role="dialog" aria-modal="true" aria-label="Draft Preview">
           <div className="tp-modal-sheet">
+            <div className="tp-sheet-handle" aria-hidden="true" />
             <div className="tp-modal-header">
               <div>
-                <div className="tp-studio-brand-eyebrow">
-                  DRAFT PREVIEW · D1 Draft v{draftMeta.version || 0} (vs Published v
-                  {publishedMeta.version || 0})
-                </div>
                 <h3 className="tp-card-title">Pending Draft Preview</h3>
+                <p className="tp-card-desc">
+                  Draft v{draftMeta.version || 0} compared to live v{publishedMeta.version || 0}
+                </p>
               </div>
               <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                 <Link to="/" target="_blank" className="tp-btn">
-                  <ExternalLink size={14} />
-                  Open Public Site
+                  <ExternalLink size={14} strokeWidth={1.5} />
+                  Open Site
                 </Link>
                 <button
                   type="button"
                   className="tp-btn"
+                  style={{ minWidth: "44px", padding: "0 12px" }}
                   onClick={() => setIsPreviewOpen(false)}
                   aria-label="Close preview"
                 >
-                  <X size={16} />
+                  <X size={16} strokeWidth={1.5} />
                 </button>
               </div>
             </div>
 
             <div className="tp-modal-body">
               <div
-                style={{
-                  padding: "12px 14px",
-                  borderRadius: "9px",
-                  background: hasUnpublishedChanges ? "var(--studio-amber-bg)" : "var(--studio-emerald-bg)",
-                  border: `1px solid ${hasUnpublishedChanges ? "#fde68a" : "#a7f3d0"}`,
-                  fontSize: "12.5px",
-                  color: hasUnpublishedChanges ? "var(--studio-amber)" : "var(--studio-emerald)",
-                }}
+                className={`tp-pill ${hasUnpublishedChanges ? "warning" : "success"}`}
+                style={{ padding: "12px 16px", borderRadius: "16px", whiteSpace: "normal", lineHeight: 1.45 }}
               >
                 {hasUnpublishedChanges
-                  ? "This preview reflects your current Draft content. Click Publish to make these changes visible on the public website."
+                  ? "This preview reflects your current Draft content. Publish when ready to update the live site."
                   : "This Draft matches the currently Published version on the public website."}
               </div>
 
-              <div className="tp-card" style={{ background: "var(--studio-surface-soft)" }}>
-                <div className="tp-field-hint">HOMEPAGE · {draftContent.seasonalLabel}</div>
-                <h4 style={{ fontFamily: "var(--font-serif)", fontSize: "22px", margin: "6px 0" }}>
+              <div className="tp-card" style={{ background: "var(--studio-surface-soft)", boxShadow: "none" }}>
+                <div className="tp-bento-label">Homepage · {draftContent.seasonalLabel}</div>
+                <h4 style={{ fontFamily: "var(--font-display)", fontSize: "22px", fontWeight: 500, margin: "6px 0" }}>
                   {draftContent.heroHeading}
                 </h4>
-                <p style={{ fontSize: "13px", color: "var(--studio-ink-muted)", margin: 0 }}>
+                <p style={{ fontSize: "14px", color: "var(--studio-ink-secondary)", margin: 0 }}>
                   {draftContent.heroParagraph}
                 </p>
               </div>
 
-              <div className="tp-card" style={{ background: "var(--studio-surface-soft)" }}>
-                <div className="tp-field-hint">PHILOSOPHY THESIS</div>
-                <h4 style={{ fontFamily: "var(--font-serif)", fontSize: "20px", margin: "6px 0" }}>
+              <div className="tp-card" style={{ background: "var(--studio-surface-soft)", boxShadow: "none" }}>
+                <div className="tp-bento-label">Philosophy thesis</div>
+                <h4 style={{ fontFamily: "var(--font-display)", fontSize: "20px", fontWeight: 500, margin: "6px 0" }}>
                   {draftContent.philosophyHeadline}
                 </h4>
-                <p style={{ fontSize: "13px", color: "var(--studio-ink-muted)", margin: 0 }}>
+                <p style={{ fontSize: "14px", color: "var(--studio-ink-secondary)", margin: 0 }}>
                   {draftContent.philosophyIntro}
                 </p>
               </div>
 
-              <div className="tp-card" style={{ background: "var(--studio-surface-soft)" }}>
-                <div className="tp-field-hint">
-                  JOURNEYS ({(draftContent.expeditions || []).length}) &amp; EXPLORE LADAKH
+              <div className="tp-card" style={{ background: "var(--studio-surface-soft)", boxShadow: "none" }}>
+                <div className="tp-bento-label">
+                  Journeys ({(draftContent.expeditions || []).length}) &amp; Explore Ladakh
                 </div>
-                <div style={{ fontSize: "13px", marginTop: "6px", lineHeight: 1.6 }}>
+                <div style={{ fontSize: "14px", marginTop: "6px", lineHeight: 1.6 }}>
                   <strong>Journey Heading:</strong> {draftContent.journeyHeading}
                   <br />
                   <strong>Explore Heading:</strong> {draftContent.exploreHeading}
                 </div>
               </div>
 
-              <div className="tp-card" style={{ background: "var(--studio-surface-soft)" }}>
-                <div className="tp-field-hint">STUDIO CONTACT DETAILS</div>
-                <div style={{ fontSize: "13px", lineHeight: 1.7, marginTop: "6px" }}>
+              <div className="tp-card" style={{ background: "var(--studio-surface-soft)", boxShadow: "none" }}>
+                <div className="tp-bento-label">Studio contact details</div>
+                <div style={{ fontSize: "14px", lineHeight: 1.7, marginTop: "6px" }}>
                   <strong>Email:</strong> {draftContent.contactEmail}
                   <br />
                   <strong>Phone:</strong> {draftContent.contactPhone}
@@ -1414,7 +1467,7 @@ export default function Admin() {
     const meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) return undefined;
     const prevColor = meta.getAttribute("content") || "#e9e5dc";
-    meta.setAttribute("content", studioTheme === "dark" ? "#0c0d11" : "#efece6");
+    meta.setAttribute("content", studioTheme === "dark" ? "#000000" : "#ececea");
     return () => {
       meta.setAttribute("content", prevColor);
     };
@@ -1949,11 +2002,11 @@ export default function Admin() {
     if (authState.status === "mfa_enrollment" && !mfaEnrollSetup) {
       return (
         <>
-          <div className="tp-studio-auth-icon" style={{ color: "var(--studio-earth)" }}>
-            <KeyRound size={22} />
+          <div className="tp-studio-auth-icon">
+            <KeyRound size={20} strokeWidth={1.5} />
           </div>
-          <div className="tp-studio-auth-kicker">STEP 2 OF 2 · INITIAL BOOTSTRAP GATE</div>
-          <h1 className="tp-studio-auth-title">Authorize MFA Setup</h1>
+          <div className="tp-studio-auth-kicker">Step 2 of 2 · Initial setup</div>
+          <h1 className="tp-studio-auth-title">Authorize MFA setup</h1>
           <p className="tp-studio-auth-copy">
             Two-factor authentication is not enrolled yet. Enter your one-time administrator setup
             authorization code to generate your authenticator QR setup.
@@ -2013,11 +2066,11 @@ export default function Admin() {
     if (authState.status === "mfa_enrollment" && mfaEnrollSetup) {
       return (
         <>
-          <div className="tp-studio-auth-icon" style={{ color: "var(--studio-earth)" }}>
-            <ShieldCheck size={22} />
+          <div className="tp-studio-auth-icon">
+            <ShieldCheck size={20} strokeWidth={1.5} />
           </div>
-          <div className="tp-studio-auth-kicker">STEP 2 OF 2 · AUTHENTICATOR SETUP</div>
-          <h1 className="tp-studio-auth-title">Enroll Two-Factor Auth</h1>
+          <div className="tp-studio-auth-kicker">Step 2 of 2 · Authenticator</div>
+          <h1 className="tp-studio-auth-title">Enroll two-factor auth</h1>
           <p className="tp-studio-auth-copy">
             Scan this QR code with Google Authenticator, Microsoft Authenticator, or a compatible TOTP app,
             then enter the 6-digit code below to activate MFA.
@@ -2161,11 +2214,11 @@ export default function Admin() {
     if (authState.status === "mfa_challenge") {
       return (
         <>
-          <div className="tp-studio-auth-icon" style={{ color: "var(--studio-earth)" }}>
-            <ShieldCheck size={22} />
+          <div className="tp-studio-auth-icon">
+            <ShieldCheck size={20} strokeWidth={1.5} />
           </div>
-          <div className="tp-studio-auth-kicker">STEP 2 OF 2 · TWO-FACTOR VERIFICATION</div>
-          <h1 className="tp-studio-auth-title">Authenticator Verification</h1>
+          <div className="tp-studio-auth-kicker">Step 2 of 2 · Verification</div>
+          <h1 className="tp-studio-auth-title">Two-factor verification</h1>
           <p className="tp-studio-auth-copy">
             {useRecoveryMode
               ? "Enter an unused 12-character single-use recovery code."
@@ -2268,10 +2321,10 @@ export default function Admin() {
     return (
       <>
         <div className="tp-studio-auth-icon">
-          <Lock size={22} />
+          <Lock size={20} strokeWidth={1.5} />
         </div>
-        <div className="tp-studio-auth-kicker">THE TINTED PASS · ATELIER CMS</div>
-        <h1 className="tp-studio-auth-title">Editorial Publishing Studio</h1>
+        <div className="tp-studio-auth-kicker">The Tinted Pass · Studio</div>
+        <h1 className="tp-studio-auth-title">Admin sign in</h1>
         <p className="tp-studio-auth-copy">
           {authState.message ||
             "Sign in with your administrator credentials to manage editorial copy, media assets, journeys, and the 5-book sketchbook."}

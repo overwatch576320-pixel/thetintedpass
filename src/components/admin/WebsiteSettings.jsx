@@ -342,14 +342,13 @@ export default function WebsiteSettings({
 
           <div
             style={{
-              background: "var(--studio-surface)",
-              border: "1px solid var(--studio-border)",
-              borderRadius: "10px",
-              padding: "14px",
+              background: "var(--studio-surface-soft)",
+              borderRadius: "16px",
+              padding: "16px",
               display: "flex",
               flexDirection: "column",
-              gap: "10px",
-              fontSize: "12.5px",
+              gap: "12px",
+              fontSize: "13px",
             }}
           >
             <div>
@@ -401,9 +400,8 @@ export default function WebsiteSettings({
             gap: "12px",
             justifyContent: "space-between",
             alignItems: "center",
-            padding: "12px 14px",
-            borderRadius: "9px",
-            border: "1px solid var(--studio-border)",
+            padding: "14px 16px",
+            borderRadius: "16px",
             background: "var(--studio-surface-soft)",
           }}
         >
@@ -447,10 +445,9 @@ export default function WebsiteSettings({
         {mfaPanelMode === "show_codes" && newRecoveryCodes.length > 0 && (
           <div
             style={{
-              padding: "14px",
-              borderRadius: "10px",
-              border: "1px solid var(--studio-border)",
-              background: "var(--studio-surface)",
+              padding: "16px",
+              borderRadius: "18px",
+              background: "var(--studio-surface-soft)",
             }}
           >
             <div className="tp-studio-brand-eyebrow">NEW ONE-TIME RECOVERY CODES (SHOWN ONCE)</div>
@@ -491,10 +488,9 @@ export default function WebsiteSettings({
               display: "flex",
               flexDirection: "column",
               gap: "12px",
-              padding: "14px",
-              borderRadius: "10px",
-              border: "1px solid var(--studio-border)",
-              background: "var(--studio-surface)",
+              padding: "16px",
+              borderRadius: "18px",
+              background: "var(--studio-surface-soft)",
             }}
           >
             <div className="tp-studio-brand-eyebrow">
