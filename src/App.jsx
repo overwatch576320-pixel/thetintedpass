@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { trackPageView } from "./analytics";
+import { getRouteSeo, SITE_URL } from "./data/seoConfig";
 import { SiteContentProvider } from "./context/SiteContentContext";
 import SiteLayout from "./components/SiteLayout";
 import Home from "./pages/Home";
@@ -15,11 +16,32 @@ import Stage1Prototype from "./components/sketchbook/v2/Stage1Prototype";
 import Stage2Carousel from "./components/sketchbook/v2/Stage2Carousel";
 import Stage3Prototype from "./components/sketchbook/v2/Stage3Prototype";
 
+function setHeadTag(selector, attrName, value) {
+  if (typeof document === "undefined" || !value) return;
+  const el = document.head.querySelector(selector);
+  if (el) el.setAttribute(attrName, value);
+}
+
 export default function App() {
   const location = useLocation();
 
   useEffect(() => {
     trackPageView(location.pathname).catch(console.error);
+    const seo = getRouteSeo(location.pathname);
+    if (seo && location.pathname !== "/admin") {
+      document.title = seo.title;
+      const canonicalUrl = `${SITE_URL}${seo.canonicalPath}`;
+      setHeadTag('meta[name="description"]', "content", seo.description);
+      setHeadTag('meta[name="robots"]', "content", seo.robots);
+      setHeadTag('link[rel="canonical"]', "href", canonicalUrl);
+      setHeadTag('meta[property="og:title"]', "content", seo.title);
+      setHeadTag('meta[property="og:description"]', "content", seo.description);
+      setHeadTag('meta[property="og:url"]', "content", canonicalUrl);
+      setHeadTag('meta[name="twitter:title"]', "content", seo.title);
+      setHeadTag('meta[name="twitter:description"]', "content", seo.description);
+    } else if (location.pathname === "/admin") {
+      setHeadTag('meta[name="robots"]', "content", "noindex, nofollow");
+    }
     // Guarantee no unwanted scroll offset
     window.scrollTo(0, 0);
   }, [location.pathname]);

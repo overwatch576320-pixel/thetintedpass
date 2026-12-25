@@ -33,22 +33,14 @@ jobs:
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://api.thetintedpass.in' }}
           VITE_WHATSAPP_NUMBER: ${{ vars.VITE_WHATSAPP_NUMBER || '917051490997' }}
           VITE_CONTACT_EMAIL: ${{ vars.VITE_CONTACT_EMAIL || 'thetintedpass@gmail.com' }}
-      - name: Support direct page links on GitHub Pages
+      - name: Verify SEO & GitHub Pages route files
         run: |
-          cp dist/index.html dist/404.html
-          node << 'EOF'
-          const fs = require("fs");
-          const html = fs.readFileSync("dist/index.html", "utf8");
-          const tags = [
-            '    <link rel="manifest" href="/admin-manifest.webmanifest" data-ttp-admin-pwa="true" />',
-            '    <link rel="apple-touch-icon" href="/admin-icon-512.png" data-ttp-admin-pwa="true" />',
-            '    <meta name="mobile-web-app-capable" content="yes" data-ttp-admin-pwa="true" />',
-            '    <meta name="apple-mobile-web-app-capable" content="yes" data-ttp-admin-pwa="true" />',
-            '    <meta name="apple-mobile-web-app-title" content="TTP Studio" data-ttp-admin-pwa="true" />',
-            '    <meta name="robots" content="noindex, nofollow" data-ttp-admin-pwa="true" />',
-          ].join("\n");
-          fs.writeFileSync("dist/admin.html", html.replace("</head>", `${tags}\n  </head>`), "utf8");
-          EOF
+          test -f dist/robots.txt
+          test -f dist/sitemap.xml
+          test -f dist/404.html
+          test -f dist/admin.html
+          test -f dist/journey.html
+          test -f dist/journey/first-light.html
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /stage1
+Disallow: /stage2
+Disallow: /stage3
+
+Sitemap: https://thetintedpass.in/sitemap.xml
