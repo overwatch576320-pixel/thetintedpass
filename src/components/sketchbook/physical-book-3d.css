@@ -104,6 +104,53 @@
   z-index: 3;
 }
 
+/* ============================================================
+   UNIFIED 60FPS LINE-ART GRAPHIC CUE (Overlay only — 3D carousel book untouched)
+   ============================================================ */
+.book-tap-ripple-cue {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 96px;
+  height: 72px;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.swiper-slide-active .book-tap-ripple-cue {
+  opacity: 1;
+}
+
+.coverflow-carousel-container.is-reading .book-tap-ripple-cue,
+.coverflow-carousel-container.has-tapped-book .book-tap-ripple-cue {
+  opacity: 0 !important;
+}
+
+.book-unified-cue-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.48)) drop-shadow(0 0 2px rgba(15, 23, 42, 0.3));
+}
+
+.book-unified-cue-svg path {
+  stroke: rgba(255, 255, 255, 0.96);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bf-tap-group circle[stroke-width] {
+  stroke: rgba(255, 255, 255, 0.96);
+  fill: none;
+}
+
 /* Inside Front Cover (Paste-Down Endpaper) */
 .cover-face-interior {
   position: absolute;

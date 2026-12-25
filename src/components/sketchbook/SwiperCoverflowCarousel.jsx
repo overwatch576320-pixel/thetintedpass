@@ -119,6 +119,13 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
   const [activeRealIndex, setActiveRealIndex] = useState(0);
   const [isReading, setIsReading] = useState(false);
   const [readingBook, setReadingBook] = useState(null);
+  const [hasTappedBook, setHasTappedBook] = useState(() => {
+    try {
+      return typeof window !== "undefined" && window.sessionStorage.getItem("ttp_book_tap_learned") === "1";
+    } catch {
+      return false;
+    }
+  });
 
   const stageSizeRef = useRef({ width: 0, height: 0 });
   const [stageWidthState, setStageWidthState] = useState(0);
@@ -228,6 +235,12 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
         clearPendingBackdropIgnore();
       }
 
+      setHasTappedBook(true);
+      try {
+        window.sessionStorage.setItem("ttp_book_tap_learned", "1");
+      } catch {
+        // ignore storage errors
+      }
       setReadingBook(book);
       setIsReading(true);
     },
@@ -489,7 +502,9 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
   return (
     <div
       ref={containerRef}
-      className={`coverflow-carousel-container ${isReading ? "is-reading" : ""}`}
+      className={`coverflow-carousel-container ${isReading ? "is-reading" : ""} ${
+        hasTappedBook ? "has-tapped-book" : ""
+      }`}
       style={{
         "--slide-width": `${dimensions.closedWidth}px`,
         "--slide-height": `${dimensions.closedHeight}px`,

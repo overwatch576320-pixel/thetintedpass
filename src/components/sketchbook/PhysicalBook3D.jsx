@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { cacheDecodedImage, getResponsiveBookCoverUrl } from "../../config/imagekit";
+import BookCueAnimation from "./BookCueAnimation";
 import "./physical-book-3d.css";
 
 /**
@@ -161,6 +162,10 @@ export function PhysicalBook3D({
             <div className="cover-spine-groove" />
             {/* Board Bevel Highlight */}
             <div className="cover-board-highlight" />
+            {/* Unified 60fps Line-Art Graphic Cue: Tap -> Ripple -> Book Opens -> Curved Pages Flip -> Closes */}
+            <div className="book-tap-ripple-cue" aria-hidden="true">
+              <BookCueAnimation />
+            </div>
           </div>
 
           {/* Front Interior Face */}
