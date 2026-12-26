@@ -11,6 +11,12 @@ import {
 import PhysicalBook3D from "./PhysicalBook3D";
 import ReferenceSketchbookReader from "./ReferenceSketchbookReader";
 import { homepageBookSlides } from "../../data/bookCollection";
+import {
+  DESKTOP_COVER_IMAGE_WIDTH,
+  MOBILE_COVER_IMAGE_WIDTH,
+  getOptimizedImageUrl,
+  loadDecodedImage,
+} from "../../config/imagekit";
 import "./swiper-coverflow.css";
 
 /**
@@ -455,6 +461,19 @@ export function SwiperCoverflowCarousel({ slides = DEFAULT_BOOKS }) {
       swiper.allowTouchMove = true;
     }
   }, [isReading]);
+
+  // Pre-decode the active book's opening interior pages so Spread 1 renders immediately on tap
+  useEffect(() => {
+    const activeBook = slides[activeRealIndex];
+    if (!activeBook || !Array.isArray(activeBook.pages)) return;
+    const width = dimensions.isMobile ? MOBILE_COVER_IMAGE_WIDTH : DESKTOP_COVER_IMAGE_WIDTH;
+    activeBook.pages.slice(0, 2).forEach((page) => {
+      const rawSrc = page && !page.isBlank ? page.imageUrl || page.image : null;
+      if (!rawSrc) return;
+      const optUrl = getOptimizedImageUrl(rawSrc, width, { transform: true, quality: 84 });
+      if (optUrl) loadDecodedImage(optUrl, null);
+    });
+  }, [slides, activeRealIndex, dimensions.isMobile]);
 
   // Fallback direct click handler on active slide
   const handleSlideClick = (e, index) => {

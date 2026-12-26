@@ -1,7 +1,20 @@
-import React, { useRef, useEffect, useCallback, useMemo } from "react";
+import React, { useRef, useEffect, useCallback, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { createReferenceBookRenderer } from "./reference-book-engine";
-import { generateReferenceTextures } from "./reference-textures";
+import {
+  buildPaddedSketchbookPages,
+  generateReferenceTextures,
+  isSketchbookPageFullBleed,
+} from "./reference-textures";
+import { getOptimizedImageUrl } from "../../config/imagekit";
 import "./reference-sketchbook-reader.css";
+
+function isZoomablePageRecord(page) {
+  return Boolean(
+    page && !page.isBlank && (page.imageUrl || page.image || page.text || page.caption)
+  );
+}
 
 /**
  * Geometry state calculator ported directly from NiyamaX reference:
@@ -94,6 +107,18 @@ export function ReferenceSketchbookReader({
 
   const spreadWidth = singlePageWidth * 2;
   const spreadHeight = singlePageHeight;
+
+  const paddedPages = useMemo(() => buildPaddedSketchbookPages(book.pages), [book.pages]);
+  const zoomableIndices = useMemo(
+    () =>
+      paddedPages
+        .map((page, idx) => (isZoomablePageRecord(page) ? idx : -1))
+        .filter((idx) => idx >= 0),
+    [paddedPages]
+  );
+
+  const [zoomedPageIdx, setZoomedPageIdx] = useState(null);
+  const [hoverZoomable, setHoverZoomable] = useState(false);
 
   // Generate crisp textures for all pages (front cover, inside cover, content pages, inside back cover, back cover)
   const textures = useMemo(
@@ -325,8 +350,34 @@ export function ReferenceSketchbookReader({
   }, [book, singlePageWidth, singlePageHeight, textures, renderRest, settleTurn]);
 
   // Reference pointer event handling
+  const resolveTapTarget = useCallback(
+    (clientX, rect) => {
+      const currentScale = currentScaleRef.current || 1.0;
+      const s = (clientX - rect.left) / currentScale;
+      const center = singlePageWidth;
+      const current = currentSpreadRef.current;
+
+      if (current <= 0 || current >= totalSpreads) {
+        return { action: "turn", pageIdx: null, isEdge: true };
+      }
+
+      const isLeftSide = s < center;
+      const distFromOuterEdge = isLeftSide ? s : spreadWidth - s;
+      const isOuterEdge = distFromOuterEdge <= singlePageWidth * 0.16;
+      const textureIdx = isLeftSide ? 2 * current - 1 : 2 * current;
+      const pageIdx = textureIdx - 2;
+      const page = pageIdx >= 0 && pageIdx < paddedPages.length ? paddedPages[pageIdx] : null;
+
+      if (!isOuterEdge && isZoomablePageRecord(page)) {
+        return { action: "zoom", pageIdx, isEdge: false };
+      }
+      return { action: "turn", pageIdx: null, isEdge: isOuterEdge };
+    },
+    [singlePageWidth, spreadWidth, totalSpreads, paddedPages]
+  );
+
   const handlePointerDown = (e) => {
-    if (!e.isPrimary || (e.button !== undefined && e.button !== 0) || !isReadyRef.current || turnRef.current) return;
+    if (!e.isPrimary || (e.button !== undefined && e.button !== 0) || !isReadyRef.current || turnRef.current || zoomedPageIdx !== null) return;
 
     const rect = e.currentTarget.getBoundingClientRect();
     const currentScale = currentScaleRef.current || 1.0;
@@ -356,7 +407,15 @@ export function ReferenceSketchbookReader({
 
   const handlePointerMove = (e) => {
     const drag = dragRef.current;
-    if (!drag || drag.id !== e.pointerId || !rendererRef.current) return;
+    if (!drag) {
+      if (isReadyRef.current && !turnRef.current && zoomedPageIdx === null) {
+        const rect = e.currentTarget.getBoundingClientRect();
+        const hit = resolveTapTarget(e.clientX, rect);
+        setHoverZoomable(hit.action === "zoom");
+      }
+      return;
+    }
+    if (drag.id !== e.pointerId || !rendererRef.current) return;
 
     const dx = e.clientX - drag.startX;
     const now = performance.now();
@@ -367,6 +426,7 @@ export function ReferenceSketchbookReader({
 
     if (!drag.moved && Math.abs(dx) < 6) return;
     drag.moved = true;
+    setHoverZoomable(false);
 
     const turn = turnRef.current ?? startTurn(drag.direction);
     if (!turn) return;
@@ -395,7 +455,13 @@ export function ReferenceSketchbookReader({
 
     const turn = turnRef.current;
     if (!drag.moved) {
-      // Tap on page edge turns in tapped direction
+      const rect = e.currentTarget.getBoundingClientRect();
+      const tapTarget = resolveTapTarget(e.clientX, rect);
+      if (tapTarget.action === "zoom" && tapTarget.pageIdx !== null) {
+        setZoomedPageIdx(tapTarget.pageIdx);
+        return;
+      }
+      // Tap on outer edge or non-artwork page turns in tapped direction
       turnToDirection(drag.direction);
       return;
     }
@@ -414,10 +480,43 @@ export function ReferenceSketchbookReader({
     if (dragRef.current) handlePointerUp(e);
   };
 
+  const navigateZoomedPage = useCallback(
+    (delta) => {
+      if (zoomedPageIdx === null || zoomableIndices.length === 0) return;
+      const pos = zoomableIndices.indexOf(zoomedPageIdx);
+      if (pos === -1) return;
+      const nextPos = pos + delta;
+      if (nextPos < 0 || nextPos >= zoomableIndices.length) return;
+      const nextPageIdx = zoomableIndices[nextPos];
+      setZoomedPageIdx(nextPageIdx);
+      // Keep the open 3D book synced to the exact spread of this page
+      const targetSpread = Math.max(
+        1,
+        Math.min(totalSpreads - 1, Math.floor((nextPageIdx + 3) / 2))
+      );
+      currentSpreadRef.current = targetSpread;
+      renderRest(targetSpread);
+    },
+    [zoomedPageIdx, zoomableIndices, totalSpreads, renderRest]
+  );
+
   // Keyboard navigation
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.target.closest("input, textarea")) return;
+      if (zoomedPageIdx !== null) {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setZoomedPageIdx(null);
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          navigateZoomedPage(1);
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          navigateZoomedPage(-1);
+        }
+        return;
+      }
       if (e.key === "ArrowRight") {
         e.preventDefault();
         turnToDirection(1);
@@ -431,7 +530,20 @@ export function ReferenceSketchbookReader({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [turnToDirection, onClose]);
+  }, [zoomedPageIdx, navigateZoomedPage, turnToDirection, onClose]);
+
+  const zoomedPage =
+    zoomedPageIdx !== null && zoomedPageIdx >= 0 && zoomedPageIdx < paddedPages.length
+      ? paddedPages[zoomedPageIdx]
+      : null;
+  const zoomedPos = zoomedPageIdx !== null ? zoomableIndices.indexOf(zoomedPageIdx) : -1;
+  const zoomedImgUrl = zoomedPage
+    ? getOptimizedImageUrl(zoomedPage.imageUrl || zoomedPage.image, 1400, {
+        transform: true,
+        quality: 90,
+      })
+    : null;
+  const zoomedIsFullBleed = zoomedPage ? isSketchbookPageFullBleed(zoomedPage) : false;
 
   return (
     <div
@@ -446,7 +558,7 @@ export function ReferenceSketchbookReader({
       {/* Centering and Gesture Frame */}
       <div
         ref={frameRef}
-        className="reference-sketchbook-frame"
+        className={`reference-sketchbook-frame ${hoverZoomable ? "is-zoomable-hover" : ""}`}
         style={{
           width: `${spreadWidth}px`,
           height: `${spreadHeight}px`,
@@ -455,6 +567,7 @@ export function ReferenceSketchbookReader({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
+        onPointerLeave={() => setHoverZoomable(false)}
       >
         {/* Canvas Container positioned at top -30%, left -17.5%, width 135%, height 160% */}
         <div ref={canvasContainerRef} className="reference-sketchbook-canvas" />
@@ -462,6 +575,124 @@ export function ReferenceSketchbookReader({
 
       {/* Ambient spread ground shadow */}
       <div ref={shadowRef} className="reference-spread-ambient-shadow" />
+
+      {/* Enlarged Single-Page Lightbox with Side Margins & Return to Same Spread */}
+      {zoomedPage &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="page-zoom-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-label={zoomedPage.title || `Page ${zoomedPage.order || zoomedPageIdx + 1}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (e.target === e.currentTarget) {
+                setZoomedPageIdx(null);
+              }
+            }}
+          >
+            <div className="page-zoom-topbar" onClick={(e) => e.stopPropagation()}>
+              <div className="page-zoom-meta">
+                <span className="page-zoom-book-title">{book.title}</span>
+                <span className="page-zoom-counter">
+                  Page {zoomedPage.order ?? zoomedPage.pageNumber ?? zoomedPageIdx + 1}
+                </span>
+              </div>
+            </div>
+
+            <div
+              className="page-zoom-stage"
+              onClick={(e) => {
+                e.stopPropagation();
+                if (e.target === e.currentTarget) {
+                  setZoomedPageIdx(null);
+                }
+              }}
+            >
+              {zoomableIndices.length > 1 && (
+                <button
+                  type="button"
+                  className="page-zoom-nav-btn page-zoom-nav-prev"
+                  aria-label="Previous page"
+                  disabled={zoomedPos <= 0}
+                  onClick={() => navigateZoomedPage(-1)}
+                >
+                  <ChevronLeft size={20} strokeWidth={1.75} />
+                </button>
+              )}
+
+              <div
+                className={`page-zoom-sheet ${zoomedIsFullBleed ? "is-fullbleed" : "is-framed"}`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                {zoomedImgUrl && (
+                  <img
+                    src={zoomedImgUrl}
+                    alt={zoomedPage.title || `Sketchbook page ${zoomedPageIdx + 1}`}
+                    className="page-zoom-image"
+                  />
+                )}
+                {(!zoomedIsFullBleed || !zoomedImgUrl) &&
+                  (zoomedPage.title || zoomedPage.caption || zoomedPage.text) && (
+                    <div className="page-zoom-notes">
+                      {zoomedPage.title && <h3 className="page-zoom-notes-title">{zoomedPage.title}</h3>}
+                      {zoomedPage.caption && <p className="page-zoom-notes-caption">{zoomedPage.caption}</p>}
+                      {zoomedPage.text && <p className="page-zoom-notes-text">{zoomedPage.text}</p>}
+                    </div>
+                  )}
+              </div>
+
+              {zoomableIndices.length > 1 && (
+                <button
+                  type="button"
+                  className="page-zoom-nav-btn page-zoom-nav-next"
+                  aria-label="Next page"
+                  disabled={zoomedPos < 0 || zoomedPos >= zoomableIndices.length - 1}
+                  onClick={() => navigateZoomedPage(1)}
+                >
+                  <ChevronRight size={20} strokeWidth={1.75} />
+                </button>
+              )}
+            </div>
+
+            <div className="page-zoom-bottom-bar" onClick={(e) => e.stopPropagation()}>
+              {zoomableIndices.length > 1 && (
+                <button
+                  type="button"
+                  className="page-zoom-nav-pill page-zoom-mobile-only"
+                  aria-label="Previous page"
+                  disabled={zoomedPos <= 0}
+                  onClick={() => navigateZoomedPage(-1)}
+                >
+                  <ChevronLeft size={17} strokeWidth={1.75} />
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="page-zoom-back-btn"
+                onClick={() => setZoomedPageIdx(null)}
+              >
+                <ArrowLeft size={16} strokeWidth={1.75} />
+                <span>Back to book</span>
+              </button>
+
+              {zoomableIndices.length > 1 && (
+                <button
+                  type="button"
+                  className="page-zoom-nav-pill page-zoom-mobile-only"
+                  aria-label="Next page"
+                  disabled={zoomedPos < 0 || zoomedPos >= zoomableIndices.length - 1}
+                  onClick={() => navigateZoomedPage(1)}
+                >
+                  <ChevronRight size={17} strokeWidth={1.75} />
+                </button>
+              )}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

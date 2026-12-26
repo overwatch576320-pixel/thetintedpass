@@ -53,7 +53,10 @@ export function getApiBaseUrl() {
     return configured;
   }
 
-  if (typeof window !== "undefined" && isLocalhostHost(window.location.hostname)) {
+  if (
+    import.meta.env?.DEV ||
+    (typeof window !== "undefined" && isLocalhostHost(window.location.hostname))
+  ) {
     return "";
   }
 

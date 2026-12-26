@@ -36,6 +36,25 @@ function paintArchivalPaperBase(ctx, pw, ph, dotAlpha = 0.015) {
   }
 }
 
+export function isSketchbookPageFullBleed(page) {
+  if (!page) return false;
+  const pageType = page.template || page.pageType || "full_artwork";
+  return page.fullBleed !== undefined ? Boolean(page.fullBleed) : pageType === "full_artwork";
+}
+
+export function buildPaddedSketchbookPages(rawPages) {
+  const pages = sortBookPages(rawPages);
+  while (pages.length < 6) {
+    const idx = pages.length + 1;
+    pages.push({ id: `blank-${idx}`, order: idx, pageNumber: idx, isBlank: true });
+  }
+  if (pages.length % 2 !== 0) {
+    const idx = pages.length + 1;
+    pages.push({ id: `blank-${idx}`, order: idx, pageNumber: idx, isBlank: true });
+  }
+  return pages;
+}
+
 /**
  * Generates crisp 2x retina CanvasTextures for each page of the physical book:
  * - Page 0: Front Cover Exterior (original brightness artwork + foil titles)
@@ -56,15 +75,7 @@ export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 39
   const h = Math.round(pageHeight * dpr);
 
   // Follow explicit numeric order (`order` / `pageNumber`) and pad blank sheets for 2-page spreads
-  const pages = sortBookPages(book.pages);
-  while (pages.length < 6) {
-    const idx = pages.length + 1;
-    pages.push({ id: `blank-${idx}`, order: idx, pageNumber: idx, isBlank: true });
-  }
-  if (pages.length % 2 !== 0) {
-    const idx = pages.length + 1;
-    pages.push({ id: `blank-${idx}`, order: idx, pageNumber: idx, isBlank: true });
-  }
+  const pages = buildPaddedSketchbookPages(book.pages);
 
   const textureList = [];
 
@@ -175,9 +186,7 @@ export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 39
       !p.isBlank && rawPageImage
         ? getOptimizedImageUrl(rawPageImage, targetImageWidth, { transform: true, quality: 84 })
         : null;
-    const pageType = p.template || p.pageType || "full_artwork";
-    const isFullBleed =
-      p.fullBleed !== undefined ? Boolean(p.fullBleed) : pageType === "full_artwork";
+    const isFullBleed = isSketchbookPageFullBleed(p);
     const captionText = p.caption || p.text || p.title || "";
     const cachedPageImg = pageSrc ? getCachedDecodedImage(pageSrc) : null;
 
