@@ -2724,7 +2724,7 @@ body.mobile-menu-active {
 }
 
 /* ==========================================================================
-   PAGE 06 — JOURNEY CONTACT
+   PAGE 06 — JOURNEY CONTACT (Minimal Bento + Site Backdrop Continuity)
    ========================================================================== */
 .contact-container {
   width: 100%;
@@ -2732,141 +2732,284 @@ body.mobile-menu-active {
   position: relative;
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--grid-gap);
+  justify-content: flex-start;
+  gap: 14px;
   padding-top: var(--page-top-padding);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .contact-left-col {
-  width: clamp(290px, 35vw, 380px);
+  width: clamp(330px, 36vw, 440px);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  padding-top: 4px;
+  padding-top: 2px;
 }
 
 .contact-title {
-  font-family: var(--font-sans);
-  font-size: var(--heading-size);
-  font-weight: 800;
-  line-height: var(--heading-line-height);
+  font-family: "Inter Tight", "Inter", sans-serif;
+  font-size: clamp(30px, 3.2vw, 40px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.06;
   color: var(--text-white);
+  text-shadow: 0 2px 16px rgba(14, 14, 14, 0.22);
 }
 
 .contact-intro {
-  font-family: var(--font-sans);
-  font-size: var(--body-size);
-  line-height: var(--body-line-height);
-  color: rgba(255, 255, 255, 0.95);
-  margin: var(--space-2) 0 var(--space-3) 0;
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.94);
+  margin: 10px 0 14px 0;
+  text-shadow: 0 1px 10px rgba(14, 14, 14, 0.22);
 }
 
-.contact-coordinates-list {
-  display: flex;
-  flex-direction: column;
+/* Bento 2-Column Liaison Grid */
+.contact-bento-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin-bottom: 12px;
-  background: rgba(15, 23, 42, 0.62);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: var(--border-dark-subtle);
-  border-radius: var(--radius-card);
-  padding: 14px 18px;
-  box-shadow: var(--shadow-card);
+  width: 100%;
 }
 
-.contact-coord-item {
+.contact-bento-span2 {
+  grid-column: 1 / -1;
+}
+
+.contact-bento-tile {
+  background: #ffffff;
+  color: #0e0e0e;
+  border-radius: 24px;
+  padding: 15px 17px;
+  border: none;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 8px 24px rgba(14, 14, 14, 0.08);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  justify-content: space-between;
+  gap: 8px;
+  text-decoration: none;
+  min-width: 0;
+  transition: transform 0.25s ease-out, box-shadow 0.25s ease-out;
 }
 
-.contact-coord-item:not(:last-child) {
-  padding-bottom: 7px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+.contact-bento-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(14, 14, 14, 0.14);
 }
 
-.contact-coord-label {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: #7dd3fc;
-  text-transform: uppercase;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
-  margin-bottom: 1px;
+.contact-bento-interactive:focus-visible {
+  outline: 2px solid #0e0e0e;
+  outline-offset: 2px;
 }
 
-.contact-coord-value {
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-white);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+.contact-bento-solid {
+  background: rgba(223, 241, 253, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #0e1e2e;
+  box-shadow: 0 1px 2px rgba(14, 30, 46, 0.05), 0 10px 26px rgba(14, 30, 46, 0.1);
+  gap: 6px;
 }
 
-.contact-coord-wa-link {
+.contact-bento-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.contact-bento-label {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #76766f;
+  line-height: 1.2;
+}
+
+.contact-bento-solid .contact-bento-label {
+  color: #4c6479;
+}
+
+.contact-bento-status {
   display: inline-flex;
   align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0e1e2e;
+  box-shadow: 0 1px 2px rgba(14, 30, 46, 0.06);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.contact-bento-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f25f1c;
+  flex-shrink: 0;
+}
+
+.contact-bento-metric {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.contact-bento-number {
+  font-family: "Inter Tight", "Inter", sans-serif;
+  font-size: 38px;
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  color: #0e1e2e;
+}
+
+.contact-bento-unit {
+  font-size: 13px;
+  font-weight: 400;
+  color: #4c6479;
+  transform: translateY(-2px);
+}
+
+.contact-bento-detail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: #2f485e;
+}
+
+.contact-bento-pin {
+  flex-shrink: 0;
+  color: #4c6479;
+}
+
+.contact-bento-arrow {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #f4f4f2;
+  color: #0e0e0e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.22s ease-out, background-color 0.22s ease-out;
+}
+
+.contact-bento-interactive:hover .contact-bento-arrow {
+  transform: translate(1px, -1px);
+  background: #ececea;
+}
+
+.contact-bento-heading-sm {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: "Inter Tight", "Inter", sans-serif;
+  font-size: 17px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: #0e0e0e;
+}
+
+.contact-bento-sub {
+  font-size: 12.5px;
+  color: #76766f;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.contact-bento-tile-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 17px;
+}
+
+.contact-bento-row-copy {
+  display: flex;
+  flex-direction: column;
   gap: 4px;
-  background: rgba(37, 211, 102, 0.2);
-  border: 1px solid rgba(37, 211, 102, 0.5);
-  color: #4ade80;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: var(--radius-badge);
-  text-decoration: none;
-  transition: all 0.15s ease;
+  min-width: 0;
 }
 
-.contact-coord-wa-link:hover {
-  background: #25D366;
-  color: #ffffff;
-  border-color: #25D366;
+.contact-bento-email-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: "Inter Tight", "Inter", sans-serif;
+  font-size: 15.5px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: #0e0e0e;
+  min-width: 0;
 }
 
+.contact-bento-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Right Column: Borderless Bento Enquiry Card */
 .contact-right-panel {
-  background-color: var(--panel-white);
-  border-radius: var(--radius-panel);
-  border: var(--border-light-subtle);
-  padding: 18px 22px;
+  background-color: #ffffff;
+  border-radius: 28px;
+  border: none;
+  padding: 22px 24px;
   flex: 1;
-  max-width: var(--panel-max-width);
+  min-width: 0;
+  max-width: none;
   height: var(--panel-height);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  box-shadow: var(--shadow-panel);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 16px 40px rgba(14, 14, 14, 0.1);
 }
 
 .contact-panel-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 10px;
-  border-bottom: 1px solid #f1f5f9;
-  padding-bottom: 6px;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e4e4e0;
 }
 
 .contact-form-title {
-  font-family: var(--font-display);
-  font-size: 13.5px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  color: #0f172a;
-  text-transform: uppercase;
+  font-family: "Inter Tight", "Inter", sans-serif;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: #0e0e0e;
 }
 
 .contact-form-subtitle {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  color: #64748b;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: #76766f;
+  margin-top: 4px;
+}
+
+.contact-panel-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #f4f4f2;
+  color: #76766f;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .contact-form-grid {
@@ -2874,27 +3017,58 @@ body.mobile-menu-active {
   flex-direction: column;
   gap: 10px;
   flex: 1;
+  min-height: 0;
 }
 
 .contact-form-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 12px;
+}
+
+.contact-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.contact-field-group-grow {
+  flex: 1;
+  min-height: 0;
+}
+
+.contact-field-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #76766f;
+  line-height: 1.2;
 }
 
 .contact-input-field,
 .contact-select-field,
 .contact-textarea-field {
   width: 100%;
-  background: #f8fafc;
-  border: 1px solid #cbd5e1;
-  border-radius: var(--radius-input);
-  padding: 8px 12px;
-  font-family: var(--font-sans);
-  font-size: 12px;
-  color: #0f172a;
+  background: #f4f4f2;
+  border: 1.5px solid transparent;
+  border-radius: 16px;
+  padding: 0 14px;
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  color: #0e0e0e;
   outline: none;
-  transition: border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s ease, box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-sizing: border-box;
+  transition: border-color 0.2s ease-out, background-color 0.2s ease-out, box-shadow 0.2s ease-out;
+}
+
+.contact-input-field,
+.contact-select-field {
+  height: 44px;
+}
+
+.contact-input-field::placeholder,
+.contact-textarea-field::placeholder {
+  color: #8b8b86;
 }
 
 .contact-select-field {
@@ -2904,32 +3078,16 @@ body.mobile-menu-active {
 .contact-input-field:focus,
 .contact-select-field:focus,
 .contact-textarea-field:focus {
-  border-color: #0284c7;
+  border-color: #0e0e0e;
   background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
-}
-
-.contact-success-state {
-  animation: submitSuccessEnter 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  will-change: transform, opacity;
-}
-
-@keyframes submitSuccessEnter {
-  0% {
-    opacity: 0;
-    transform: translateY(12px) scale(0.98);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+  box-shadow: 0 0 0 3px rgba(14, 14, 14, 0.08);
 }
 
 .contact-textarea-field {
   resize: none;
   flex: 1;
-  min-height: 80px;
-  max-height: 120px;
+  padding: 12px 14px;
+  min-height: 76px;
   line-height: 1.5;
 }
 
@@ -2937,38 +3095,44 @@ body.mobile-menu-active {
   display: flex;
   gap: 10px;
   align-items: center;
-  justify-content: flex-end;
-  margin-top: 4px;
+  justify-content: flex-start;
+  margin-top: 2px;
 }
 
 .contact-submit-btn {
-  background-color: var(--accent-purple);
-  color: var(--text-white);
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  border-radius: var(--radius-btn);
-  padding: 8px 18px;
+  background-color: #0e0e0e;
+  color: #ffffff;
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 0 22px;
   border: none;
   cursor: pointer;
-  transition: all 0.18s ease;
-  box-shadow: 0 4px 14px rgba(61, 48, 250, 0.25);
+  transition: transform 0.2s ease-out, background-color 0.2s ease-out, box-shadow 0.2s ease-out;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 7px;
   white-space: nowrap;
 }
 
 .contact-submit-btn:hover:not(:disabled) {
-  background-color: var(--accent-purple-hover);
+  background-color: #242422;
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(61, 48, 250, 0.38);
+  box-shadow: 0 6px 18px rgba(14, 14, 14, 0.16);
+}
+
+.contact-submit-btn:focus-visible,
+.contact-whatsapp-btn:focus-visible,
+.contact-reset-btn:focus-visible {
+  outline: 2px solid #0e0e0e;
+  outline-offset: 2px;
 }
 
 .contact-submit-btn:disabled {
-  opacity: 0.65;
+  opacity: 0.6;
   cursor: not-allowed;
 }
 
@@ -2976,40 +3140,109 @@ body.mobile-menu-active {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  background-color: #25D366;
-  color: #ffffff;
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  border-radius: var(--radius-btn);
-  padding: 8px 16px;
+  gap: 7px;
+  background-color: #ffffff;
+  color: #0e0e0e;
+  border: 1px solid #e4e4e0;
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 0 20px;
   text-decoration: none;
   cursor: pointer;
-  box-shadow: 0 4px 14px rgba(37, 211, 102, 0.25);
-  transition: all 0.18s ease;
+  transition: transform 0.2s ease-out, background-color 0.2s ease-out, border-color 0.2s ease-out;
   white-space: nowrap;
 }
 
 .contact-whatsapp-btn:hover {
-  background-color: #20bd5a;
+  background-color: #f4f4f2;
+  border-color: #d4d4ce;
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(37, 211, 102, 0.38);
+}
+
+.contact-success-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 16px;
+  animation: submitSuccessEnter 0.35s ease-out forwards;
+}
+
+.contact-success-badge {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #047857;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.contact-success-title {
+  font-family: "Inter Tight", "Inter", sans-serif;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: #0e0e0e;
+  margin-bottom: 8px;
+}
+
+.contact-success-copy {
+  font-size: 14px;
+  color: #76766f;
+  max-width: 380px;
+  line-height: 1.55;
+}
+
+.contact-reset-btn {
+  margin-top: 20px;
+  min-height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0e0e0e;
+  border: 1px solid #e4e4e0;
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease-out, transform 0.2s ease-out;
+}
+
+.contact-reset-btn:hover {
+  background: #f4f4f2;
+  transform: translateY(-1px);
+}
+
+@keyframes submitSuccessEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* ==========================================================================
    INDIVIDUAL EXPEDITION DOSSIER PAGES (Fluid Transitions & Sharp Architecture)
    ========================================================================== */
 .contact-error-banner {
-  padding: 8px 12px;
-  border-radius: 8px;
-  background-color: rgba(180, 35, 24, 0.08);
-  border: 1px solid rgba(180, 35, 24, 0.25);
-  color: #b42318;
-  font-family: var(--font-sans);
-  font-size: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background-color: #fef2f2;
+  border: none;
+  color: #b91c1c;
+  font-family: "Inter", sans-serif;
+  font-size: 13px;
   line-height: 1.4;
 }
 
@@ -6852,14 +7085,15 @@ body.mobile-menu-active {
   }
 
   /* ------------------------------------------------------------------------
-     PAGE 06: CONTACT — SMARTPHONE COMPOSITION
+     PAGE 06: CONTACT — SMARTPHONE BENTO COMPOSITION
      ------------------------------------------------------------------------ */
   .contact-container {
     width: 100%;
     max-width: 100%;
+    height: auto;
     box-sizing: border-box;
     padding-top: 8px;
-    gap: 16px;
+    gap: 8px;
   }
 
   .contact-left-col {
@@ -6877,83 +7111,58 @@ body.mobile-menu-active {
   }
 
   .contact-title {
-    font-size: clamp(24px, 7vw, 32px);
-    line-height: 1.12;
+    font-size: clamp(28px, 7.5vw, 34px);
+    line-height: 1.08;
     word-break: break-word;
   }
 
   .contact-intro {
-    font-size: 13px;
+    font-size: 14.5px;
     line-height: 1.55;
-    margin-top: 6px;
+    margin: 8px 0 14px 0;
     word-break: break-word;
   }
 
-  /* Mobile Fast Action Buttons */
-  .contact-mobile-fast-actions {
-    display: flex !important;
-    flex-direction: column;
+  .contact-bento-grid {
     gap: 8px;
-    margin-top: 14px;
-    width: 100%;
   }
 
-  .mobile-action-pill {
-    width: 100%;
-    min-height: 44px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    background: rgba(255, 255, 255, 0.18);
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    border-radius: var(--radius-mobile-btn);
-    color: #ffffff;
-    font-family: var(--font-sans);
-    font-size: 12.5px;
-    font-weight: 700;
-    text-decoration: none;
-    box-sizing: border-box;
-    transition: transform 0.12s ease;
+  .contact-bento-tile {
+    padding: 15px 16px;
+    border-radius: 24px;
   }
 
-  .mobile-action-pill:active {
-    transform: scale(0.98);
+  .contact-bento-tile-row {
+    padding: 14px 16px;
   }
 
-  .mobile-action-pill.whatsapp-pill {
-    background: #25d366;
-    color: #ffffff;
-    border-color: #25d366;
-    box-shadow: 0 4px 14px rgba(37, 211, 102, 0.3);
-  }
-
-  .contact-coordinates-list {
-    padding: 14px;
-    border-radius: var(--radius-mobile-card);
-    gap: 12px;
-    margin-top: 14px;
-  }
-
-  .contact-link-clickable {
-    color: #ffffff !important;
-    text-decoration: underline;
-    text-underline-offset: 3px;
+  .contact-bento-number {
+    font-size: 36px;
   }
 
   .contact-right-panel {
     width: 100%;
     max-width: 100%;
+    height: auto;
     box-sizing: border-box;
-    padding: 16px 14px;
-    border-radius: var(--radius-mobile-card);
-    margin-top: 4px;
+    padding: 20px 18px;
+    border-radius: 28px;
+    margin-top: 0;
     background: #ffffff;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px rgba(14, 14, 14, 0.08);
   }
 
   .contact-panel-header {
     margin-bottom: 14px;
+    padding-bottom: 12px;
+  }
+
+  .contact-form-title {
+    font-size: 22px;
+  }
+
+  .contact-panel-pill {
+    display: none;
   }
 
   .contact-form-grid {
@@ -6975,63 +7184,54 @@ body.mobile-menu-active {
     width: 100%;
     height: 48px;
     font-size: 16px; /* 16px avoids iOS auto-zoom on input focus */
-    border-radius: 10px;
+    border-radius: 16px;
     padding: 0 14px;
     box-sizing: border-box;
-    border: 1px solid #cbd5e1;
-    background: #f8fafc;
+    background: #f4f4f2;
+    border: 1.5px solid transparent;
   }
 
   .contact-input-field:focus,
   .contact-select-field:focus {
-    border-color: #0284c7;
+    border-color: #0e0e0e;
     background: #ffffff;
     outline: none;
-    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+    box-shadow: 0 0 0 3px rgba(14, 14, 14, 0.08);
   }
 
   .contact-textarea-field {
     width: 100%;
-    min-height: 100px;
+    min-height: 110px;
     font-size: 16px; /* Avoids iOS auto-zoom */
-    border-radius: 10px;
+    border-radius: 16px;
     padding: 12px 14px;
     box-sizing: border-box;
     line-height: 1.5;
-    border: 1px solid #cbd5e1;
-    background: #f8fafc;
+    background: #f4f4f2;
+    border: 1.5px solid transparent;
   }
 
   .contact-textarea-field:focus {
-    border-color: #0284c7;
+    border-color: #0e0e0e;
     background: #ffffff;
     outline: none;
-    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.15);
+    box-shadow: 0 0 0 3px rgba(14, 14, 14, 0.08);
   }
 
   .contact-action-row {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    margin-top: 6px;
+    margin-top: 4px;
     width: 100%;
   }
 
-  .contact-submit-btn {
-    width: 100%;
-    min-height: 48px;
-    font-size: 13px;
-    border-radius: var(--radius-mobile-btn);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
+  .contact-submit-btn,
   .contact-whatsapp-btn {
     width: 100%;
     min-height: 48px;
-    font-size: 13px;
-    border-radius: var(--radius-mobile-btn);
+    font-size: 15px;
+    border-radius: 999px;
     display: flex;
     align-items: center;
     justify-content: center;

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useSiteContent } from "../context/SiteContentContext";
-import { CheckCircle2, Mail, Phone, MapPin, Compass } from "lucide-react";
+import { CheckCircle2, Mail, Phone, MapPin, ArrowUpRight } from "lucide-react";
 import { countries } from "../data/countries";
 
 const WhatsAppIcon = ({ size = 16, className = "" }) => (
@@ -127,7 +127,7 @@ export default function Contact() {
 
   return (
     <div className="contact-container">
-      {/* Left Column: Heading, Subhead & Studio Coordinates */}
+      {/* Left Column: Editorial Hero over Backdrop + Minimal Bento Quick-Tiles */}
       <div className="contact-left-col">
         <div className="contact-eyebrow">ATELIER LIAISON &amp; RESERVATIONS</div>
         <h1 className="contact-title animate-enter-1">
@@ -138,124 +138,124 @@ export default function Contact() {
             "Every journey begins with an open conversation. Cohorts are strictly limited to 6 to 10 participants to preserve monastic intimacy and individual studio mentoring."}
         </p>
 
-        {/* Mobile Fast Action Contact Bar */}
-        <div className="contact-mobile-fast-actions">
+        {/* Bento Liaison Tiles */}
+        <div className="contact-bento-grid animate-enter-3">
+          {/* Standout Solid Black Tile */}
+          <div className="contact-bento-tile contact-bento-solid contact-bento-span2">
+            <div className="contact-bento-top">
+              <span className="contact-bento-label">Cohort capacity</span>
+              <span className="contact-bento-status">
+                <span className="contact-bento-dot" aria-hidden="true" />
+                2026 Open
+              </span>
+            </div>
+            <div className="contact-bento-metric">
+              <span className="contact-bento-number">6–10</span>
+              <span className="contact-bento-unit">artists</span>
+            </div>
+            <div className="contact-bento-detail">
+              <MapPin size={13} strokeWidth={1.5} className="contact-bento-pin" />
+              <span>{contactAddress}</span>
+            </div>
+          </div>
+
+          {/* Tappable Phone Tile */}
+          {cleanPhone && (
+            <a
+              href={`tel:${cleanPhone}`}
+              className="contact-bento-tile contact-bento-interactive"
+            >
+              <div className="contact-bento-top">
+                <span className="contact-bento-label">Direct line</span>
+                <span className="contact-bento-arrow" aria-hidden="true">
+                  <ArrowUpRight size={14} strokeWidth={1.5} />
+                </span>
+              </div>
+              <div className="contact-bento-heading-sm">
+                <Phone size={15} strokeWidth={1.5} />
+                <span>Call studio</span>
+              </div>
+              <div className="contact-bento-sub">{contactPhone}</div>
+            </a>
+          )}
+
+          {/* Tappable WhatsApp Tile */}
           {whatsappLink && (
             <a
               href={whatsappLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="mobile-action-pill whatsapp-pill"
+              className="contact-bento-tile contact-bento-interactive"
+              title="Direct chat on WhatsApp"
             >
-              <WhatsAppIcon size={16} />
-              <span>Chat on WhatsApp</span>
+              <div className="contact-bento-top">
+                <span className="contact-bento-label">Instant chat</span>
+                <span className="contact-bento-arrow" aria-hidden="true">
+                  <ArrowUpRight size={14} strokeWidth={1.5} />
+                </span>
+              </div>
+              <div className="contact-bento-heading-sm">
+                <WhatsAppIcon size={15} />
+                <span>WhatsApp</span>
+              </div>
+              <div className="contact-bento-sub">Studio liaison</div>
             </a>
           )}
+
+          {/* Tappable Full-Width Email Tile */}
           <a
             href={`mailto:${contactEmail}`}
-            className="mobile-action-pill"
+            className="contact-bento-tile contact-bento-interactive contact-bento-span2 contact-bento-tile-row"
           >
-            <Mail size={15} />
-            <span>Email Dispatch</span>
-          </a>
-          {cleanPhone && (
-            <a
-              href={`tel:${cleanPhone}`}
-              className="mobile-action-pill"
-            >
-              <Phone size={15} />
-              <span>Call Studio</span>
-            </a>
-          )}
-        </div>
-
-        {/* Coordinates List (Desktop and Mobile) */}
-        <div className="contact-coordinates-list animate-enter-3">
-          <div className="contact-coord-item">
-            <span className="contact-coord-label">HERITAGE ATELIER PRECINCT</span>
-            <span className="contact-coord-value">
-              <MapPin size={13} style={{ display: "inline-block", verticalAlign: "middle", marginRight: "4px" }} />
-              {contactAddress}
-            </span>
-          </div>
-
-          <div className="contact-coord-item">
-            <span className="contact-coord-label">STUDIO ENQUIRIES &amp; DISPATCH</span>
-            <a
-              href={`mailto:${contactEmail}`}
-              className="contact-coord-value contact-link-clickable"
-            >
-              <Mail size={13} style={{ display: "inline-block", verticalAlign: "middle", marginRight: "4px" }} />
-              {contactEmail}
-            </a>
-          </div>
-
-          {(cleanPhone || whatsappLink) && (
-            <div className="contact-coord-item">
-              <span className="contact-coord-label">STUDIO DIRECT &amp; WHATSAPP</span>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px", marginTop: "2px", flexWrap: "wrap" }}>
-                {cleanPhone && (
-                  <a
-                    href={`tel:${cleanPhone}`}
-                    className="contact-coord-value contact-link-clickable"
-                  >
-                    <Phone size={13} style={{ display: "inline-block", verticalAlign: "middle", marginRight: "4px" }} />
-                    {contactPhone}
-                  </a>
-                )}
-                {whatsappLink && (
-                  <a
-                    href={whatsappLink}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="contact-coord-wa-link"
-                    title="Direct chat on WhatsApp"
-                  >
-                    <WhatsAppIcon size={12} />
-                    <span>Chat</span>
-                  </a>
-                )}
+            <div className="contact-bento-row-copy">
+              <span className="contact-bento-label">Studio dispatch</span>
+              <div className="contact-bento-email-row">
+                <Mail size={15} strokeWidth={1.5} />
+                <span className="contact-bento-email">{contactEmail}</span>
               </div>
             </div>
-          )}
-
-          <div className="contact-coord-item">
-            <span className="contact-coord-label">CARTOGRAPHIC COORDINATES</span>
-            <span className="contact-coord-value" style={{ fontFamily: "var(--font-mono)", fontSize: "11px" }}>
-              <Compass size={13} style={{ display: "inline-block", verticalAlign: "middle", marginRight: "4px" }} />
-              34°09′09″ N, 77°34′30″ E · 3,500M - 5,360M
+            <span className="contact-bento-arrow" aria-hidden="true">
+              <ArrowUpRight size={14} strokeWidth={1.5} />
             </span>
-          </div>
+          </a>
         </div>
       </div>
 
-      {/* Right Column: Clean White Card with Get In Touch Form */}
+      {/* Right Column: Borderless White Bento Enquiry Card */}
       <div className="contact-right-panel animate-enter-3">
         <div className="contact-panel-header">
-          <h2 className="contact-form-title">GET IN TOUCH</h2>
-          <span className="contact-form-subtitle">Atelier Season 2026</span>
+          <div>
+            <h2 className="contact-form-title">Send an enquiry</h2>
+            <p className="contact-form-subtitle">
+              Atelier Season 2026 · Reply within 24 hours
+            </p>
+          </div>
+          <span className="contact-panel-pill">Private dossier</span>
         </div>
 
         {submitted ? (
-          <div className="contact-success-state" style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center", padding: "24px 16px" }}>
-            <CheckCircle2 size={46} color="#10b981" style={{ marginBottom: "14px" }} />
-            <h3 style={{ fontFamily: "var(--font-sans)", fontSize: "20px", fontWeight: 700, color: "#0f172a", marginBottom: "8px" }}>
-              Enquiry Transmitted to the Atelier
+          <div className="contact-success-state">
+            <div className="contact-success-badge" aria-hidden="true">
+              <CheckCircle2 size={28} strokeWidth={1.5} />
+            </div>
+            <h3 className="contact-success-title">
+              Enquiry transmitted to the atelier
             </h3>
-            <p style={{ fontFamily: "var(--font-sans)", fontSize: "13px", color: "#475569", maxWidth: "380px", lineHeight: 1.55 }}>
-              Thank you, {formData.name}. Our studio director will review your details and reply shortly with private cohort dossier and availability.
+            <p className="contact-success-copy">
+              Thank you, {formData.name}. Our studio director will review your
+              details and reply shortly with the private cohort dossier and
+              availability.
             </p>
             <button
               type="button"
-              className="journey-dossier-btn"
-              style={{ marginTop: "18px" }}
+              className="contact-reset-btn"
               onClick={() => {
                 setSubmitted(false);
                 setSubmitError("");
                 setFormData(INITIAL_FORM_STATE);
               }}
             >
-              Submit Another Enquiry
+              Submit another enquiry
             </button>
           </div>
         ) : (
@@ -272,57 +272,89 @@ export default function Contact() {
             />
 
             <div className="contact-form-row">
-              <input
-                type="text"
-                placeholder="Full Name *"
-                required
-                minLength={2}
-                maxLength={120}
-                className="contact-input-field"
-                value={formData.name}
-                onChange={(e) => updateField("name", e.target.value)}
-              />
-              <input
-                type="email"
-                placeholder="Email Address *"
-                required
-                maxLength={254}
-                className="contact-input-field"
-                value={formData.email}
-                onChange={(e) => updateField("email", e.target.value)}
-              />
+              <div className="contact-field-group">
+                <label className="contact-field-label" htmlFor="contact-name">
+                  Full name *
+                </label>
+                <input
+                  id="contact-name"
+                  type="text"
+                  placeholder="Your name"
+                  required
+                  minLength={2}
+                  maxLength={120}
+                  className="contact-input-field"
+                  value={formData.name}
+                  onChange={(e) => updateField("name", e.target.value)}
+                />
+              </div>
+
+              <div className="contact-field-group">
+                <label className="contact-field-label" htmlFor="contact-email">
+                  Email address *
+                </label>
+                <input
+                  id="contact-email"
+                  type="email"
+                  placeholder="you@example.com"
+                  required
+                  maxLength={254}
+                  className="contact-input-field"
+                  value={formData.email}
+                  onChange={(e) => updateField("email", e.target.value)}
+                />
+              </div>
             </div>
 
             <div className="contact-form-row">
-              <input
-                type="tel"
-                placeholder="Phone / WhatsApp Number"
-                maxLength={40}
-                className="contact-input-field"
-                value={formData.phone}
-                onChange={(e) => updateField("phone", e.target.value)}
-              />
-              <select
-                className="contact-select-field"
-                value={formData.country}
-                onChange={(e) => updateField("country", e.target.value)}
-              >
-                <option value="">Select Country of Residence</option>
-                {countries.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+              <div className="contact-field-group">
+                <label className="contact-field-label" htmlFor="contact-phone">
+                  Phone or WhatsApp
+                </label>
+                <input
+                  id="contact-phone"
+                  type="tel"
+                  placeholder="+91 ..."
+                  maxLength={40}
+                  className="contact-input-field"
+                  value={formData.phone}
+                  onChange={(e) => updateField("phone", e.target.value)}
+                />
+              </div>
+
+              <div className="contact-field-group">
+                <label className="contact-field-label" htmlFor="contact-country">
+                  Country of residence
+                </label>
+                <select
+                  id="contact-country"
+                  className="contact-select-field"
+                  value={formData.country}
+                  onChange={(e) => updateField("country", e.target.value)}
+                >
+                  <option value="">Select country</option>
+                  {countries.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            <textarea
-              placeholder="Tell us what draws you to Ladakh or any specific questions..."
-              maxLength={3000}
-              className="contact-textarea-field"
-              value={formData.message}
-              onChange={(e) => updateField("message", e.target.value)}
-            />
+            <div className="contact-field-group contact-field-group-grow">
+              <label className="contact-field-label" htmlFor="contact-message">
+                Your note
+              </label>
+              <textarea
+                id="contact-message"
+                placeholder="Tell us what draws you to Ladakh, preferred dates, or any questions..."
+                maxLength={3000}
+                className="contact-textarea-field"
+                value={formData.message}
+                onChange={(e) => updateField("message", e.target.value)}
+              />
+            </div>
 
             {submitError && (
               <div className="contact-error-banner" role="alert">
@@ -336,7 +368,8 @@ export default function Contact() {
                 disabled={submitting}
                 className="contact-submit-btn"
               >
-                {submitting ? "Transmitting..." : "SEND ENQUIRY  ↗"}
+                <span>{submitting ? "Sending..." : "Send enquiry"}</span>
+                {!submitting && <ArrowUpRight size={15} strokeWidth={1.5} />}
               </button>
 
               {whatsappLink && (
@@ -347,8 +380,8 @@ export default function Contact() {
                   className="contact-whatsapp-btn"
                   title="Direct chat on WhatsApp"
                 >
-                  <WhatsAppIcon size={16} />
-                  <span>CHAT ON WHATSAPP</span>
+                  <WhatsAppIcon size={15} />
+                  <span>Chat on WhatsApp</span>
                 </a>
               )}
             </div>
