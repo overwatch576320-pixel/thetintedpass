@@ -1,4 +1,5 @@
 import { clearAdminCsrfToken, getAdminCsrfToken, getApiBaseUrl, resyncAdminCsrfToken } from "./adminAuth";
+import { CONTACT_CUSTOM_TEXT_KEYS } from "../data/contactDefaults";
 
 const PROBE_TIMEOUT_MS = 4500;
 const MUTATION_TIMEOUT_MS = 10000;
@@ -220,6 +221,7 @@ export function inspectLegacyLocalContent(currentD1Draft, baseDefaultContent) {
       "whatsappLink",
       "instagramHandle",
       "contactAddress",
+      ...CONTACT_CUSTOM_TEXT_KEYS,
     ];
 
     for (const key of textFields) {

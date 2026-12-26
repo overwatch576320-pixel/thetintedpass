@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSiteContent } from "../context/SiteContentContext";
 import { CheckCircle2, Mail, Phone, MapPin, ArrowUpRight } from "lucide-react";
 import { countries } from "../data/countries";
+import { pickContactText } from "../data/contactDefaults";
 
 const WhatsAppIcon = ({ size = 16, className = "" }) => (
   <svg
@@ -17,11 +18,6 @@ const WhatsAppIcon = ({ size = 16, className = "" }) => (
 );
 
 const DEFAULT_STUDIO_PHONE = "+91 7051490997";
-const DEFAULT_WHATSAPP_MESSAGE =
-  "Hello The Tinted Pass, I would like to enquire about your Ladakh journeys.";
-const DEFAULT_WHATSAPP_LINK = `https://wa.me/917051490997?text=${encodeURIComponent(
-  DEFAULT_WHATSAPP_MESSAGE
-)}`;
 const ALLOWED_WHATSAPP_HOSTS = new Set([
   "wa.me",
   "api.whatsapp.com",
@@ -37,7 +33,7 @@ function normalizePhoneLink(rawPhone) {
   return `${trimmed.startsWith("+") ? "+" : ""}${digits}`;
 }
 
-function resolveWhatsAppLink(content) {
+function resolveWhatsAppLink(content, greetingMessage) {
   const customLink = typeof content?.whatsappLink === "string" ? content.whatsappLink.trim() : "";
   if (customLink) {
     try {
@@ -56,10 +52,10 @@ function resolveWhatsAppLink(content) {
     "";
   const digits = rawNumber.replace(/[^0-9]/g, "");
   if (digits.length >= 7 && digits.length <= 15) {
-    return `https://wa.me/${digits}?text=${encodeURIComponent(DEFAULT_WHATSAPP_MESSAGE)}`;
+    return `https://wa.me/${digits}?text=${encodeURIComponent(greetingMessage)}`;
   }
 
-  return DEFAULT_WHATSAPP_LINK;
+  return `https://wa.me/917051490997?text=${encodeURIComponent(greetingMessage)}`;
 }
 
 const INITIAL_FORM_STATE = {
@@ -122,14 +118,15 @@ export default function Contact() {
   const contactPhone =
     (typeof content.contactPhone === "string" && content.contactPhone.trim()) ||
     DEFAULT_STUDIO_PHONE;
+  const t = (key) => pickContactText(content, key);
   const cleanPhone = normalizePhoneLink(contactPhone) || "+917051490997";
-  const whatsappLink = resolveWhatsAppLink(content);
+  const whatsappLink = resolveWhatsAppLink(content, t("contactWhatsappMessage"));
 
   return (
     <div className="contact-container">
       {/* Left Column: Editorial Hero over Backdrop + Minimal Bento Quick-Tiles */}
       <div className="contact-left-col">
-        <div className="contact-eyebrow">ATELIER LIAISON &amp; RESERVATIONS</div>
+        <div className="contact-eyebrow">{t("contactEyebrow")}</div>
         <h1 className="contact-title animate-enter-1">
           {content.contactHeading || "Begin Your Journey"}
         </h1>
@@ -140,18 +137,18 @@ export default function Contact() {
 
         {/* Bento Liaison Tiles */}
         <div className="contact-bento-grid animate-enter-3">
-          {/* Standout Solid Black Tile */}
+          {/* Standout Cohort Capacity Tile */}
           <div className="contact-bento-tile contact-bento-solid contact-bento-span2">
             <div className="contact-bento-top">
-              <span className="contact-bento-label">Cohort capacity</span>
+              <span className="contact-bento-label">{t("contactCohortLabel")}</span>
               <span className="contact-bento-status">
                 <span className="contact-bento-dot" aria-hidden="true" />
-                2026 Open
+                {t("contactCohortStatus")}
               </span>
             </div>
             <div className="contact-bento-metric">
-              <span className="contact-bento-number">6–10</span>
-              <span className="contact-bento-unit">artists</span>
+              <span className="contact-bento-number">{t("contactCohortCount")}</span>
+              <span className="contact-bento-unit">{t("contactCohortUnit")}</span>
             </div>
             <div className="contact-bento-detail">
               <MapPin size={13} strokeWidth={1.5} className="contact-bento-pin" />
@@ -166,14 +163,14 @@ export default function Contact() {
               className="contact-bento-tile contact-bento-interactive"
             >
               <div className="contact-bento-top">
-                <span className="contact-bento-label">Direct line</span>
+                <span className="contact-bento-label">{t("contactPhoneLabel")}</span>
                 <span className="contact-bento-arrow" aria-hidden="true">
                   <ArrowUpRight size={14} strokeWidth={1.5} />
                 </span>
               </div>
               <div className="contact-bento-heading-sm">
                 <Phone size={15} strokeWidth={1.5} />
-                <span>Call studio</span>
+                <span>{t("contactPhoneTitle")}</span>
               </div>
               <div className="contact-bento-sub">{contactPhone}</div>
             </a>
@@ -189,16 +186,16 @@ export default function Contact() {
               title="Direct chat on WhatsApp"
             >
               <div className="contact-bento-top">
-                <span className="contact-bento-label">Instant chat</span>
+                <span className="contact-bento-label">{t("contactWhatsappLabel")}</span>
                 <span className="contact-bento-arrow" aria-hidden="true">
                   <ArrowUpRight size={14} strokeWidth={1.5} />
                 </span>
               </div>
               <div className="contact-bento-heading-sm">
                 <WhatsAppIcon size={15} />
-                <span>WhatsApp</span>
+                <span>{t("contactWhatsappTitle")}</span>
               </div>
-              <div className="contact-bento-sub">Studio liaison</div>
+              <div className="contact-bento-sub">{t("contactWhatsappSubtitle")}</div>
             </a>
           )}
 
@@ -208,7 +205,7 @@ export default function Contact() {
             className="contact-bento-tile contact-bento-interactive contact-bento-span2 contact-bento-tile-row"
           >
             <div className="contact-bento-row-copy">
-              <span className="contact-bento-label">Studio dispatch</span>
+              <span className="contact-bento-label">{t("contactEmailLabel")}</span>
               <div className="contact-bento-email-row">
                 <Mail size={15} strokeWidth={1.5} />
                 <span className="contact-bento-email">{contactEmail}</span>
@@ -225,12 +222,10 @@ export default function Contact() {
       <div className="contact-right-panel animate-enter-3">
         <div className="contact-panel-header">
           <div>
-            <h2 className="contact-form-title">Send an enquiry</h2>
-            <p className="contact-form-subtitle">
-              Atelier Season 2026 · Reply within 24 hours
-            </p>
+            <h2 className="contact-form-title">{t("contactFormTitle")}</h2>
+            <p className="contact-form-subtitle">{t("contactFormSubtitle")}</p>
           </div>
-          <span className="contact-panel-pill">Private dossier</span>
+          <span className="contact-panel-pill">{t("contactFormBadge")}</span>
         </div>
 
         {submitted ? (
@@ -238,13 +233,9 @@ export default function Contact() {
             <div className="contact-success-badge" aria-hidden="true">
               <CheckCircle2 size={28} strokeWidth={1.5} />
             </div>
-            <h3 className="contact-success-title">
-              Enquiry transmitted to the atelier
-            </h3>
+            <h3 className="contact-success-title">{t("contactSuccessTitle")}</h3>
             <p className="contact-success-copy">
-              Thank you, {formData.name}. Our studio director will review your
-              details and reply shortly with the private cohort dossier and
-              availability.
+              Thank you, {formData.name}. {t("contactSuccessBody")}
             </p>
             <button
               type="button"
@@ -255,7 +246,7 @@ export default function Contact() {
                 setFormData(INITIAL_FORM_STATE);
               }}
             >
-              Submit another enquiry
+              {t("contactResetButtonLabel")}
             </button>
           </div>
         ) : (
@@ -274,12 +265,12 @@ export default function Contact() {
             <div className="contact-form-row">
               <div className="contact-field-group">
                 <label className="contact-field-label" htmlFor="contact-name">
-                  Full name *
+                  {t("contactFormNameLabel")}
                 </label>
                 <input
                   id="contact-name"
                   type="text"
-                  placeholder="Your name"
+                  placeholder={t("contactFormNamePlaceholder")}
                   required
                   minLength={2}
                   maxLength={120}
@@ -291,12 +282,12 @@ export default function Contact() {
 
               <div className="contact-field-group">
                 <label className="contact-field-label" htmlFor="contact-email">
-                  Email address *
+                  {t("contactFormEmailLabel")}
                 </label>
                 <input
                   id="contact-email"
                   type="email"
-                  placeholder="you@example.com"
+                  placeholder={t("contactFormEmailPlaceholder")}
                   required
                   maxLength={254}
                   className="contact-input-field"
@@ -309,12 +300,12 @@ export default function Contact() {
             <div className="contact-form-row">
               <div className="contact-field-group">
                 <label className="contact-field-label" htmlFor="contact-phone">
-                  Phone or WhatsApp
+                  {t("contactFormPhoneLabel")}
                 </label>
                 <input
                   id="contact-phone"
                   type="tel"
-                  placeholder="+91 ..."
+                  placeholder={t("contactFormPhonePlaceholder")}
                   maxLength={40}
                   className="contact-input-field"
                   value={formData.phone}
@@ -324,7 +315,7 @@ export default function Contact() {
 
               <div className="contact-field-group">
                 <label className="contact-field-label" htmlFor="contact-country">
-                  Country of residence
+                  {t("contactFormCountryLabel")}
                 </label>
                 <select
                   id="contact-country"
@@ -332,7 +323,7 @@ export default function Contact() {
                   value={formData.country}
                   onChange={(e) => updateField("country", e.target.value)}
                 >
-                  <option value="">Select country</option>
+                  <option value="">{t("contactFormCountryPlaceholder")}</option>
                   {countries.map((c) => (
                     <option key={c} value={c}>
                       {c}
@@ -344,11 +335,11 @@ export default function Contact() {
 
             <div className="contact-field-group contact-field-group-grow">
               <label className="contact-field-label" htmlFor="contact-message">
-                Your note
+                {t("contactFormNoteLabel")}
               </label>
               <textarea
                 id="contact-message"
-                placeholder="Tell us what draws you to Ladakh, preferred dates, or any questions..."
+                placeholder={t("contactFormNotePlaceholder")}
                 maxLength={3000}
                 className="contact-textarea-field"
                 value={formData.message}
@@ -368,7 +359,7 @@ export default function Contact() {
                 disabled={submitting}
                 className="contact-submit-btn"
               >
-                <span>{submitting ? "Sending..." : "Send enquiry"}</span>
+                <span>{submitting ? "Sending..." : t("contactSubmitLabel")}</span>
                 {!submitting && <ArrowUpRight size={15} strokeWidth={1.5} />}
               </button>
 
@@ -381,7 +372,7 @@ export default function Contact() {
                   title="Direct chat on WhatsApp"
                 >
                   <WhatsAppIcon size={15} />
-                  <span>Chat on WhatsApp</span>
+                  <span>{t("contactWhatsappButtonLabel")}</span>
                 </a>
               )}
             </div>

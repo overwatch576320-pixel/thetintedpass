@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Eye, RotateCcw, Save } from "lucide-react";
+import {
+  CONTACT_CUSTOM_TEXT_DEFAULTS,
+  CONTACT_EDITOR_GROUPS,
+} from "../../data/contactDefaults";
 
 const PAGE_SECTIONS = [
   { id: "home", label: "01 Homepage" },
@@ -725,7 +729,89 @@ export default function WebsiteContentEditor({
                   onChange={(e) => patchField("contactAddress", e.target.value)}
                 />
               </div>
+              <div className="tp-field-group" style={{ gridColumn: "1 / -1" }}>
+                <label className="tp-label">Custom WhatsApp URL (optional override)</label>
+                <input
+                  type="url"
+                  className="tp-input"
+                  placeholder="Leave empty to auto-generate from WhatsApp Number above"
+                  value={content.whatsappLink || ""}
+                  onChange={(e) => patchField("whatsappLink", e.target.value)}
+                />
+              </div>
             </div>
+
+            {CONTACT_EDITOR_GROUPS.map((group) => {
+              const halfFields = group.fields.filter((f) => f.half);
+              const fullFields = group.fields.filter((f) => !f.half);
+              const body = (
+                <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginTop: "10px" }}>
+                  {halfFields.length > 0 && (
+                    <div className="tp-grid-2">
+                      {halfFields.map((f) => (
+                        <div key={f.key} className="tp-field-group">
+                          <label className="tp-label">{f.label}</label>
+                          <input
+                            type="text"
+                            className="tp-input"
+                            placeholder={CONTACT_CUSTOM_TEXT_DEFAULTS[f.key] || ""}
+                            value={content[f.key] || ""}
+                            onChange={(e) => patchField(f.key, e.target.value)}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {fullFields.map((f) => (
+                    <div key={f.key} className="tp-field-group">
+                      <label className="tp-label">{f.label}</label>
+                      <input
+                        type="text"
+                        className="tp-input"
+                        placeholder={CONTACT_CUSTOM_TEXT_DEFAULTS[f.key] || ""}
+                        value={content[f.key] || ""}
+                        onChange={(e) => patchField(f.key, e.target.value)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              );
+
+              if (group.collapsible) {
+                return (
+                  <details
+                    key={group.title}
+                    style={{
+                      borderTop: "1px solid var(--studio-border)",
+                      paddingTop: "14px",
+                      marginTop: "2px",
+                    }}
+                  >
+                    <summary
+                      className="tp-bento-label"
+                      style={{ cursor: "pointer", userSelect: "none" }}
+                    >
+                      {group.title}
+                    </summary>
+                    {body}
+                  </details>
+                );
+              }
+
+              return (
+                <div
+                  key={group.title}
+                  style={{
+                    borderTop: "1px solid var(--studio-border)",
+                    paddingTop: "14px",
+                    marginTop: "2px",
+                  }}
+                >
+                  <div className="tp-bento-label">{group.title}</div>
+                  {body}
+                </div>
+              );
+            })}
 
             <AssetSlotRow
               slot={assets.contactAtelierBanner}
@@ -743,7 +829,7 @@ export default function WebsiteContentEditor({
                 padding: "16px",
                 display: "flex",
                 flexDirection: "column",
-                gap: "8px",
+                gap: "10px",
               }}
             >
               <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "22px", margin: 0 }}>
@@ -752,7 +838,44 @@ export default function WebsiteContentEditor({
               <p style={{ fontSize: "12.5px", color: "var(--studio-ink-muted)", margin: 0 }}>
                 {content.contactIntro}
               </p>
-              <div style={{ fontSize: "12px", paddingTop: "6px", overflowWrap: "anywhere" }}>
+              <div
+                style={{
+                  background: "rgba(223, 241, 253, 0.94)",
+                  color: "#0e1e2e",
+                  borderRadius: "14px",
+                  padding: "12px 14px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: "4px",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                  <span style={{ fontSize: "11.5px", color: "#4c6479", fontWeight: 500 }}>
+                    {content.contactCohortLabel || "Cohort capacity"}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: "11px",
+                      fontWeight: 500,
+                      background: "#ffffff",
+                      color: "#0e1e2e",
+                      padding: "2px 8px",
+                      borderRadius: "999px",
+                    }}
+                  >
+                    ● {content.contactCohortStatus || "2026 Open"}
+                  </span>
+                </div>
+                <div style={{ fontSize: "24px", fontWeight: 300, lineHeight: 1.05 }}>
+                  {content.contactCohortCount || "6–10"}{" "}
+                  <span style={{ fontSize: "12px", color: "#4c6479" }}>
+                    {content.contactCohortUnit || "artists"}
+                  </span>
+                </div>
+              </div>
+              <div style={{ fontSize: "12px", paddingTop: "2px", overflowWrap: "anywhere" }}>
+                <strong>Form Header:</strong> {content.contactFormTitle || "Send an enquiry"} ({content.contactFormBadge || "Private dossier"})
+                <br />
                 <strong>Email:</strong> {content.contactEmail}
                 <br />
                 <strong>Phone:</strong> {content.contactPhone}

@@ -76,6 +76,8 @@ export function normalizePageRecord(page, idx = 0) {
       : null;
   const template = p.template || p.pageType || (p.isBlank ? "blank_cotton" : "full_artwork");
   const isBlank = Boolean(p.isBlank || template === "blank_cotton");
+  const fullBleed =
+    typeof p.fullBleed === "boolean" ? p.fullBleed : template === "full_artwork";
   const order = Number.isInteger(p.order)
     ? p.order
     : Number.isInteger(p.pageNumber)
@@ -110,6 +112,7 @@ export function normalizePageRecord(page, idx = 0) {
     pageNumber: order,
     published: p.published === false ? false : true,
     isBlank,
+    fullBleed,
     annotations: Array.isArray(p.annotations) ? p.annotations : [],
     swatches: Array.isArray(p.swatches) ? p.swatches : [],
   };
@@ -304,6 +307,8 @@ function slideSignature(slides) {
         caption: p.caption || "",
         text: p.text || "",
         imageUrl: p.imageUrl || p.image || "",
+        template: p.template || p.pageType || "full_artwork",
+        fullBleed: p.fullBleed !== false,
         isBlank: Boolean(p.isBlank),
       })),
     }))

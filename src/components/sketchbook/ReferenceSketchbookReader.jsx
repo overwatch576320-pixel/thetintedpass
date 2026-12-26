@@ -71,6 +71,7 @@ export function ReferenceSketchbookReader({
   const shadowRef = useRef(null);
   const canvasContainerRef = useRef(null);
   const rendererRef = useRef(null);
+  const renderRestRef = useRef(null);
 
   const isMobile = dimensions.isMobile || (typeof window !== "undefined" && window.innerWidth <= 768);
   const winWidth = typeof window !== "undefined" ? window.innerWidth : 1280;
@@ -96,8 +97,16 @@ export function ReferenceSketchbookReader({
 
   // Generate crisp textures for all pages (front cover, inside cover, content pages, inside back cover, back cover)
   const textures = useMemo(
-    () => generateReferenceTextures(book, singlePageWidth, singlePageHeight),
-    [book, singlePageWidth, singlePageHeight]
+    () =>
+      generateReferenceTextures(book, singlePageWidth, singlePageHeight, {
+        isMobile,
+        onTextureUpdate: () => {
+          if (rendererRef.current && !turnRef.current && renderRestRef.current) {
+            renderRestRef.current(currentSpreadRef.current);
+          }
+        },
+      }),
+    [book, singlePageWidth, singlePageHeight, isMobile]
   );
 
   const totalSpreads = Math.floor(textures.length / 2);
@@ -176,6 +185,7 @@ export function ReferenceSketchbookReader({
     },
     [applyLayoutTransform, totalSpreads, getScaleForState]
   );
+  renderRestRef.current = renderRest;
 
   // Render active turn
   const renderTurn = useCallback(

@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useRef } from "react";
 import { fetchPublishedContent, submitPublicEnquiry } from "../lib/publicApi";
 import { journeyItineraries, expeditionLandmarks, artisticPractices, fieldNotesJournal } from "../data/siteData";
+import { CONTACT_CUSTOM_TEXT_DEFAULTS, CONTACT_CUSTOM_TEXT_KEYS } from "../data/contactDefaults";
 import { defaultAssetConfig } from "../data/assets";
 import { defaultSketchbookConfig } from "../data/defaultSketchbook";
 // Legacy Supabase client (src/lib.js) is retained temporarily until Stage 3G transition,
@@ -35,7 +36,8 @@ const SAFE_TEXT_FIELDS = [
   "contactPhone",
   "whatsappNumber",
   "instagramHandle",
-  "contactAddress"
+  "contactAddress",
+  ...CONTACT_CUSTOM_TEXT_KEYS
 ];
 
 const SAFE_ARRAY_FIELDS = ["expeditions", "landmarks", "artPractices", "journalEntries"];
@@ -295,6 +297,7 @@ const defaultContent = {
   whatsappNumber: "+91 7051490997",
   instagramHandle: "@thetintedpass",
   contactAddress: "Old Town Heritage Precinct, Leh, Ladakh 194101",
+  ...CONTACT_CUSTOM_TEXT_DEFAULTS,
 
   // Core Structured Datasets
   expeditions: journeyItineraries,

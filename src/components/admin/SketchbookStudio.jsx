@@ -179,8 +179,9 @@ export default function SketchbookStudio({
         title: `New Folio ${activePages.length + 1}`,
         template: "full_artwork",
         pageType: "full_artwork",
+        fullBleed: true,
         text: "",
-        caption: "Plein air observation on handmade archival cotton.",
+        caption: "",
         location: "Ladakh, Trans-Himalayas",
         date: "Atelier 2026",
         credits: "",
@@ -1048,6 +1049,7 @@ export default function SketchbookStudio({
                                   pageType: e.target.value,
                                   template: e.target.value,
                                   isBlank: e.target.value === "blank_cotton",
+                                  fullBleed: e.target.value === "full_artwork",
                                 })
                               }
                             >
@@ -1059,6 +1061,26 @@ export default function SketchbookStudio({
                             </select>
                           </div>
                         </div>
+
+                        <label
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "8px",
+                            fontSize: "13px",
+                            fontWeight: 500,
+                            cursor: "pointer",
+                            userSelect: "none",
+                          }}
+                        >
+                          <input
+                            id="page-edit-fullbleed"
+                            type="checkbox"
+                            checked={editingPage.fullBleed !== false}
+                            onChange={(e) => updateEditingPage({ fullBleed: e.target.checked })}
+                          />
+                          <span>Full-bleed artwork (fill page edge-to-edge with zero margins)</span>
+                        </label>
 
                         <div className="tp-grid-3">
                           <div className="tp-field-group">
@@ -1302,28 +1324,48 @@ export default function SketchbookStudio({
                   style={{
                     background: "#fbf8f0",
                     borderColor: "#dfd6c4",
-                    padding: "12px",
+                    padding: editingPage.fullBleed !== false && (editingPage.imageUrl || editingPage.image) ? 0 : "12px",
+                    overflow: "hidden",
                     marginTop: "6px",
                   }}
                 >
-                  <div className="tp-studio-brand-eyebrow">LIVE FOLIO PREVIEW</div>
+                  {!(editingPage.fullBleed !== false && (editingPage.imageUrl || editingPage.image)) && (
+                    <div className="tp-studio-brand-eyebrow" style={{ marginBottom: "8px" }}>
+                      LIVE FOLIO PREVIEW
+                    </div>
+                  )}
                   {(editingPage.imageUrl || editingPage.image) && (
-                    <div className="tp-image-preview-frame" style={{ aspectRatio: "4 / 3", marginBottom: "8px" }}>
-                      <img src={editingPage.imageUrl || editingPage.image} alt={editingPage.title} />
+                    <div
+                      className="tp-image-preview-frame"
+                      style={{
+                        aspectRatio: "210 / 297",
+                        borderRadius: editingPage.fullBleed !== false ? 0 : "10px",
+                        marginBottom: editingPage.fullBleed !== false ? 0 : "8px",
+                      }}
+                    >
+                      <img
+                        src={editingPage.imageUrl || editingPage.image}
+                        alt={editingPage.title}
+                        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                      />
                     </div>
                   )}
-                  <div style={{ fontFamily: "var(--font-serif)", fontSize: "15px", fontWeight: 600 }}>
-                    {editingPage.title}
-                  </div>
-                  {editingPage.caption && (
-                    <div style={{ fontSize: "11.5px", color: "#5c5448", marginTop: "4px" }}>
-                      {editingPage.caption}
-                    </div>
-                  )}
-                  {editingPage.text && (
-                    <div style={{ fontSize: "11.5px", color: "#334155", marginTop: "6px", lineHeight: 1.5 }}>
-                      {editingPage.text}
-                    </div>
+                  {!(editingPage.fullBleed !== false && (editingPage.imageUrl || editingPage.image)) && (
+                    <>
+                      <div style={{ fontFamily: "var(--font-serif)", fontSize: "15px", fontWeight: 600 }}>
+                        {editingPage.title}
+                      </div>
+                      {editingPage.caption && (
+                        <div style={{ fontSize: "11.5px", color: "#5c5448", marginTop: "4px" }}>
+                          {editingPage.caption}
+                        </div>
+                      )}
+                      {editingPage.text && (
+                        <div style={{ fontSize: "11.5px", color: "#334155", marginTop: "6px", lineHeight: 1.5 }}>
+                          {editingPage.text}
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               )}
@@ -1367,29 +1409,53 @@ export default function SketchbookStudio({
                 <X size={16} />
               </button>
             </div>
-            <div className="tp-modal-body" style={{ background: "#fbf8f0", borderRadius: "10px", padding: "18px" }}>
+            <div
+              className="tp-modal-body"
+              style={{
+                background: "#fbf8f0",
+                borderRadius: "10px",
+                padding:
+                  previewPageItem.fullBleed !== false && (previewPageItem.imageUrl || previewPageItem.image)
+                    ? 0
+                    : "18px",
+                overflow: "hidden",
+              }}
+            >
               {(previewPageItem.imageUrl || previewPageItem.image) && (
-                <div className="tp-image-preview-frame" style={{ aspectRatio: "4 / 3" }}>
+                <div
+                  className="tp-image-preview-frame"
+                  style={{
+                    aspectRatio: "210 / 297",
+                    maxHeight: "72vh",
+                    margin: "0 auto",
+                    borderRadius: previewPageItem.fullBleed !== false ? 0 : "10px",
+                  }}
+                >
                   <img
                     src={previewPageItem.imageUrl || previewPageItem.image}
                     alt={previewPageItem.title}
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
                   />
                 </div>
               )}
-              <div style={{ fontSize: "13px", color: "var(--studio-ink-secondary)" }}>
-                {[previewPageItem.location, previewPageItem.date, previewPageItem.credits]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </div>
-              {previewPageItem.caption && (
-                <p style={{ margin: 0, fontStyle: "italic", fontSize: "13px" }}>
-                  {previewPageItem.caption}
-                </p>
-              )}
-              {previewPageItem.text && (
-                <p style={{ margin: 0, fontSize: "13.5px", lineHeight: 1.65 }}>
-                  {previewPageItem.text}
-                </p>
+              {!(previewPageItem.fullBleed !== false && (previewPageItem.imageUrl || previewPageItem.image)) && (
+                <>
+                  <div style={{ fontSize: "13px", color: "var(--studio-ink-secondary)" }}>
+                    {[previewPageItem.location, previewPageItem.date, previewPageItem.credits]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </div>
+                  {previewPageItem.caption && (
+                    <p style={{ margin: 0, fontStyle: "italic", fontSize: "13px" }}>
+                      {previewPageItem.caption}
+                    </p>
+                  )}
+                  {previewPageItem.text && (
+                    <p style={{ margin: 0, fontSize: "13.5px", lineHeight: 1.65 }}>
+                      {previewPageItem.text}
+                    </p>
+                  )}
+                </>
               )}
             </div>
           </div>

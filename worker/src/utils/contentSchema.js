@@ -82,6 +82,36 @@ export function validateWebsiteContentDocument(doc) {
     "whatsappNumber",
     "instagramHandle",
     "contactAddress",
+    "contactEyebrow",
+    "contactCohortLabel",
+    "contactCohortStatus",
+    "contactCohortCount",
+    "contactCohortUnit",
+    "contactPhoneLabel",
+    "contactPhoneTitle",
+    "contactWhatsappLabel",
+    "contactWhatsappTitle",
+    "contactWhatsappSubtitle",
+    "contactWhatsappMessage",
+    "contactEmailLabel",
+    "contactFormTitle",
+    "contactFormSubtitle",
+    "contactFormBadge",
+    "contactFormNameLabel",
+    "contactFormNamePlaceholder",
+    "contactFormEmailLabel",
+    "contactFormEmailPlaceholder",
+    "contactFormPhoneLabel",
+    "contactFormPhonePlaceholder",
+    "contactFormCountryLabel",
+    "contactFormCountryPlaceholder",
+    "contactFormNoteLabel",
+    "contactFormNotePlaceholder",
+    "contactSubmitLabel",
+    "contactWhatsappButtonLabel",
+    "contactSuccessTitle",
+    "contactSuccessBody",
+    "contactResetButtonLabel",
   ];
 
   for (const field of textFields) {
@@ -159,6 +189,10 @@ function validatePageObject(page, bookLabel, { strictPages = false, seenPageIds 
     if (typeof page.published !== "boolean") {
       return `${bookLabel} page '${cleanId}' must declare a boolean published status`;
     }
+  }
+
+  if (page.fullBleed !== undefined && typeof page.fullBleed !== "boolean") {
+    return `${bookLabel} page 'fullBleed' must be a boolean`;
   }
 
   const textCaps = [

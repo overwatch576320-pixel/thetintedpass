@@ -48,6 +48,8 @@ export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 39
   const isMobile =
     options.isMobile ??
     (typeof window !== "undefined" ? window.innerWidth <= 768 : pageWidth <= 220);
+  const onTextureUpdate =
+    typeof options.onTextureUpdate === "function" ? options.onTextureUpdate : null;
   const targetImageWidth = isMobile ? MOBILE_COVER_IMAGE_WIDTH : DESKTOP_COVER_IMAGE_WIDTH;
   const dpr = Math.min(2, typeof window !== "undefined" ? window.devicePixelRatio || 2 : 2);
   const w = Math.round(pageWidth * dpr);
@@ -104,6 +106,7 @@ export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 39
       if (!img) return;
       drawCoverBitmap(coverExt.ctx, pageWidth, pageHeight, img);
       coverExt.texture.needsUpdate = true;
+      if (onTextureUpdate) onTextureUpdate();
     });
   }
   textureList.push(coverExt.texture);
@@ -172,10 +175,31 @@ export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 39
       !p.isBlank && rawPageImage
         ? getOptimizedImageUrl(rawPageImage, targetImageWidth, { transform: true, quality: 84 })
         : null;
+    const pageType = p.template || p.pageType || "full_artwork";
+    const isFullBleed =
+      p.fullBleed !== undefined ? Boolean(p.fullBleed) : pageType === "full_artwork";
     const captionText = p.caption || p.text || p.title || "";
     const cachedPageImg = pageSrc ? getCachedDecodedImage(pageSrc) : null;
 
     const drawLoadedPage = (ctx, pw, ph, img) => {
+      if (isFullBleed) {
+        const imgW = img.naturalWidth || img.width || pw;
+        const imgH = img.naturalHeight || img.height || ph;
+        const scale = Math.max(pw / imgW, ph / imgH);
+        const drawW = imgW * scale;
+        const drawH = imgH * scale;
+        const drawX = (pw - drawW) / 2;
+        const drawY = (ph - drawH) / 2;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, pw, ph);
+        ctx.clip();
+        ctx.drawImage(img, drawX, drawY, drawW, drawH);
+        ctx.restore();
+        return;
+      }
+
       paintArchivalPaperBase(ctx, pw, ph, 0.015);
 
       const pad = 14;
@@ -221,6 +245,7 @@ export function generateReferenceTextures(book, pageWidth = 280, pageHeight = 39
         if (!img) return;
         drawLoadedPage(pageItem.ctx, pageWidth, pageHeight, img);
         pageItem.texture.needsUpdate = true;
+        if (onTextureUpdate) onTextureUpdate();
       });
     }
     textureList.push(pageItem.texture);
